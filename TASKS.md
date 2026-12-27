@@ -22,10 +22,10 @@
 | **M2** | Isometric 2.5D Pixel-Art Renderer & Input | 2 | 3 | 2 | **7** |
 | **M3** | Intro Mission, Difficulty Lock & Muster Flow | 2 | 3 | 0 | **5** |
 | **M4** | Classless Skill Trees, Races, Gear & Loot | 3 | 4 | 1 | **8** |
-| **M5** | Endless Procedural Dungeon, Enemies & Bosses | 2 | 3 | 3 | **8** |
+| **M5** | Procedural Dungeon, Story Finale, Enemies & Bosses | 2 | 4 | 3 | **9** |
 | **M6** | Village Hub, 8 Buildings, Retirement & Miasma Raids | 2 | 4 | 1 | **7** |
 | **M7** | Saves, Audio, Android (Capacitor) & Release Polish | 2 | 3 | 2 | **7** |
-| **Total** | | **17** | **25** | **13** | **55** |
+| **Total** | | **17** | **26** | **13** | **56** |
 
 ---
 
@@ -48,7 +48,7 @@
 
 - [ ] **T0.4 `[Medium]` Core Domain Types & Shared Interfaces (`src/core/types.ts`)**
   - **Deps:** `T0.1`
-  - **Description:** Define canonical TypeScript types for `Difficulty`, `Unit`, `Hero`, `Enemy`, `Tile`, `MapState`, `TimelineEntry`, `EquipmentSlot` (Weapon/Armor/Trinket/Consumable), `SkillTree`, `VillageState`, `BuildingId`, `ExpeditionState`, and `SaveFile`.
+  - **Description:** Define canonical TypeScript types for `GameMode` (`'story' | 'endless'`), `Difficulty`, `Unit`, `Hero`, `Enemy`, `Tile`, `MapState`, `TimelineEntry`, `EquipmentSlot` (Weapon/Armor/Trinket/Consumable), `SkillTree`, `VillageState`, `BuildingId`, `ExpeditionState`, and `SaveFile`.
   - **Acceptance Criteria:** All core modules can import from `src/core/types.ts` with strict typing and zero `any` leaks.
 
 ---
@@ -143,10 +143,10 @@
 
 ## Milestone 3: Intro Mission, Difficulty Lock & Muster Flow
 
-- [ ] **T3.1 `[Easy]` Difficulty & Permanent Lock System (`src/core/difficulty.ts`)**
+- [ ] **T3.1 `[Easy]` Difficulty, Game Mode & Permanent Lock System (`src/core/difficulty.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Implement Easy / Normal / Hard presets (starting muster points, intro enemy count, dungeon scaling multipliers) with immutable playthrough lock enforced at creation and displayed across HUD/modals.
-  - **Acceptance Criteria:** Difficulty cannot be changed once a playthrough starts; Normal budget cleanly funds 4 villagers + 1 weapon + 1 item each.
+  - **Description:** Implement Easy / Normal / Hard presets (starting muster points, intro enemy count, dungeon scaling multipliers) and Story vs. Endless mode rules (Story Mode target floor: **50** on Easy, **100** on Normal/Hard; Endless: uncapped) with immutable playthrough lock enforced at creation and displayed across HUD/modals.
+  - **Acceptance Criteria:** Mode and difficulty cannot be changed once a playthrough starts; Normal budget cleanly funds 4 villagers + 1 weapon + 1 item each.
 
 - [ ] **T3.2 `[Easy]` Intro Village Map & Starting Roster Data (`src/data/introVillage.ts`)**
   - **Deps:** `T0.4`
@@ -155,7 +155,7 @@
 
 - [ ] **T3.3 `[Medium]` Intro Muster & Loadout Screen (`src/ui/musterScreen.ts`)**
   - **Deps:** `T3.1`, `T3.2`
-  - **Description:** Build the difficulty-select → character-muster screen where players spend starting Muster Points to activate 1–4 villagers and equip starter weapon/item loadouts (plus Auto-Kit button). Unactivated villagers spawn as cowering NPCs.
+  - **Description:** Build the mode/difficulty-select → character-muster screen where players spend starting Muster Points to activate 1–4 villagers and equip starter weapon/item loadouts (plus Auto-Kit button). Unactivated villagers spawn as cowering NPCs.
   - **Acceptance Criteria:** Budget math updates live, prevents overspending, and passes the exact squad + NPC roster into the intro battle.
 
 - [ ] **T3.4 `[Medium]` Intro Battle Victory/Loss & Starting Village Bonus (`src/core/introFlow.ts`)**
@@ -165,8 +165,8 @@
 
 - [ ] **T3.5 `[Medium]` Title Screen & 3-Slot Playthrough Selector (`src/ui/titleScreen.ts`)**
   - **Deps:** `T3.1`, `T3.3`
-  - **Description:** Build the main title screen with 3 playthrough slots showing locked difficulty, deepest floor reached, village summary, and New / Continue / Delete actions.
-  - **Acceptance Criteria:** Players can manage up to 3 independent playthroughs cleanly.
+  - **Description:** Build the main title screen with 3 playthrough slots showing locked mode (`Story` / `Endless`), locked difficulty, floor progress (e.g., `Floor 24/50` or `Floor 63`), village summary, and New / Continue / Delete actions.
+  - **Acceptance Criteria:** Players can start Story or Endless playthroughs and manage up to 3 independent slots cleanly.
 
 ---
 
@@ -214,11 +214,11 @@
 
 ---
 
-## Milestone 5: Endless Procedural Dungeon, Enemies & Bosses
+## Milestone 5: Procedural Dungeon, Story Finale, Enemies & Bosses
 
 - [ ] **T5.1 `[Easy]` Depth-Banded Enemy & Boss Catalog (`src/data/enemies.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Define depth-banded monster families (e.g., Goblins → Undead/Blighted → Cultists → Miasma Horrors), Intelligent Leader + Minion pairing rules, and milestone Bosses (every 5–7 floors) with unique mechanics.
+  - **Description:** Define depth-banded monster families (e.g., Goblins → Undead/Blighted → Cultists → Miasma Horrors), Intelligent Leader + Minion pairing rules, milestone Bosses (every 5–7 floors), and the Story Mode Final Boss encounter.
   - **Acceptance Criteria:** Every enemy has 100-AP stats, AI role, loot table, and depth band configured.
 
 - [ ] **T5.2 `[Easy]` Interactive Dungeon Objects Catalog (`src/data/dungeonObjects.ts`)**
@@ -238,23 +238,28 @@
 
 - [ ] **T5.5 `[Hard]` Encounter Spawner & Leader/Minion Squad Builder (`src/core/encounters.ts`)**
   - **Deps:** `T1.1`, `T5.1`, `T5.3`
-  - **Description:** Populate procedural floors with depth-appropriate enemy pods, pairing stronger intelligent leaders with weaker minions, and generating dedicated Boss arenas every 5–7 floors.
-  - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors.
+  - **Description:** Populate procedural floors with depth-appropriate enemy pods, pairing stronger intelligent leaders with weaker minions, generating dedicated Boss arenas every 5–7 floors, and guaranteeing the Story Mode Final Boss on Floor 50 (Easy) or Floor 100 (Normal/Hard).
+  - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors and on the Story Mode final floor.
 
 - [ ] **T5.6 `[Hard]` Push-Your-Luck Expedition & Extraction Flow (`src/core/expedition.ts`)**
-  - **Deps:** `T4.5`, `T5.3`, `T5.5`
-  - **Description:** Manage multi-floor delves: food supply consumption (from Granary) per floor, descend-vs-extract choice at floor end, checkpoint unlocking, permanent death of fallen heroes, and extraction rule (only surviving heroes bring loot home).
-  - **Acceptance Criteria:** Unit tests verify food exhaustion penalties, total wipe losing all expedition loot, and partial survival extracting only surviving heroes' carried loot.
+  - **Deps:** `T3.1`, `T4.5`, `T5.3`, `T5.5`
+  - **Description:** Manage multi-floor delves: food supply consumption (from Granary) per floor, descend-vs-extract choice at floor end, checkpoint unlocking, permanent death of fallen heroes, Story Mode completion trigger after Floor 50 (Easy) / Floor 100 (Normal/Hard), and extraction rule (only surviving heroes bring loot home).
+  - **Acceptance Criteria:** Unit tests verify food exhaustion penalties, total wipe losing all expedition loot, partial survival extracting only surviving heroes' carried loot, and Story Mode completion at the exact target floor.
 
 - [ ] **T5.7 `[Medium]` Expedition HUD, Loot Bag & Floor Transition UI (`src/ui/expeditionUi.ts`)**
   - **Deps:** `T5.6`
-  - **Description:** Build food/supply meter, current floor indicator, loot bag capacity bar, and the between-floor modal ("Descend Deeper" vs. "Extract to Village" + checkpoint selection at delve start).
+  - **Description:** Build food/supply meter, current floor indicator (showing `/50` or `/100` in Story Mode), loot bag capacity bar, and the between-floor modal ("Descend Deeper" vs. "Extract to Village" + checkpoint selection at delve start).
   - **Acceptance Criteria:** Players clearly see remaining food, carry capacity, and risk/reward before descending.
 
 - [ ] **T5.8 `[Medium]` Boss Encounter UI & Telegraphing (`src/ui/bossUi.ts`)**
   - **Deps:** `T2.7`, `T5.5`
   - **Description:** Add boss health bar, phase indicators, and clear ground/timeline telegraphs for boss special abilities.
   - **Acceptance Criteria:** Boss telegraphs are unmistakable on both desktop and mobile screens.
+
+- [ ] **T5.9 `[Medium]` Story Mode Victory Screen & Run Summary (`src/ui/storyVictoryUi.ts`)**
+  - **Deps:** `T5.6`, `T6.7`
+  - **Description:** Build the Story Mode ending/victory screen triggered after clearing Dungeon Level 50 (Easy) or Level 100 (Normal/Hard), displaying playthrough stats, surviving/retired/fallen heroes, and village legacy.
+  - **Acceptance Criteria:** Completing the final Story Mode floor cleanly concludes the playthrough and marks the slot as completed.
 
 ---
 
