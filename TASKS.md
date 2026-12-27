@@ -104,37 +104,37 @@
 
 ## Milestone 2: Isometric 2.5D Pixel-Art Renderer & Input
 
-- [ ] **T2.1 `[Easy]` Pixel-Art Asset Pipeline & Atlas Manifest (`src/render/assets.ts`)**
+- [x] **T2.1 `[Easy]` Pixel-Art Asset Pipeline & Atlas Manifest (`src/render/assets.ts`)**
   - **Deps:** `T0.1`
   - **Description:** Define sprite sheet / tileset loading, crisp nearest-neighbor (`imageSmoothingEnabled = false`) rendering conventions, and a typed asset manifest with placeholder pixel-art sprites so gameplay development isn't blocked on final art.
   - **Acceptance Criteria:** Loader preloads PNG sprite sheets and falls back cleanly to crisp placeholder pixel tiles if an asset is missing.
 
-- [ ] **T2.2 `[Hard]` Isometric 2.5D Projection, Camera & Depth-Sorted Renderer (`src/render/isoRenderer.ts`)**
+- [x] **T2.2 `[Hard]` Isometric 2.5D Projection, Camera & Depth-Sorted Renderer (`src/render/isoRenderer.ts`)**
   - **Deps:** `T1.2`, `T2.1`
   - **Description:** Build the Isometric 2.5D Canvas renderer: world↔screen coordinate math, painter's-algorithm depth sorting `(x + y)` for tiles/walls/props/units, camera pan/zoom with HUD-safe fit padding, and crisp pixel-art scaling across desktop and mobile DPRs.
   - **Acceptance Criteria:** 60fps smooth pan/zoom, zero z-fighting between units and walls/cottages, and accurate tile picking under cursor/touch.
 
-- [ ] **T2.3 `[Medium]` Tactical Overlays, Fog of War & Path/LOS Previews (`src/render/overlays.ts`)**
+- [x] **T2.3 `[Medium]` Tactical Overlays, Fog of War & Path/LOS Previews (`src/render/overlays.ts`)**
   - **Deps:** `T1.4`, `T2.2`
   - **Description:** Render reachable movement diamonds (normal AP vs. Burst AP color-coding), A* path previews, cover shield icons, attack range & LOS indicators, Overwatch threat zones, miasma particle haze, and Fog of War shrouds.
   - **Acceptance Criteria:** Overlays remain high-contrast and legible on small mobile screens.
 
-- [ ] **T2.4 `[Medium]` Unit Animations, Floating Combat Text & VFX (`src/render/vfx.ts`)**
+- [x] **T2.4 `[Medium]` Unit Animations, Floating Combat Text & VFX (`src/render/vfx.ts`)**
   - **Deps:** `T2.2`
   - **Description:** Implement sprite idle/move/attack/hit/downed states, projectile arcs, damage/heal/status floating numbers, Reaction trigger flashes, and hit-stop/screen-shake micro-juice.
   - **Acceptance Criteria:** Visual animations queue cleanly with combat actions and never desync from core state.
 
-- [ ] **T2.5 `[Hard]` Unified Touch & Mouse/Keyboard Input Controller (`src/input/controller.ts`)**
+- [x] **T2.5 `[Hard]` Unified Touch & Mouse/Keyboard Input Controller (`src/input/controller.ts`)**
   - **Deps:** `T2.2`
   - **Description:** Implement desktop mouse (hover preview, click to act, drag-pan, wheel-zoom, keyboard hotkeys) and mobile touch (two-tap confirm for move/attack, pinch-to-zoom, single-finger drag-pan, tap-to-inspect).
   - **Acceptance Criteria:** Both desktop and mobile touch workflows are tested in browser DevTools mobile emulation with zero stuck taps or accidental moves.
 
-- [ ] **T2.6 `[Easy]` Combat HUD & Action Dock (`src/ui/combatHud.ts`)**
+- [x] **T2.6 `[Easy]` Combat HUD & Action Dock (`src/ui/combatHud.ts`)**
   - **Deps:** `T0.4`, `T2.5`
   - **Description:** Build responsive bottom skill/action bar (showing AP cost + Burst warning), selected unit card, locked difficulty badge (`🔒`), end-turn button, and inspect tooltip.
   - **Acceptance Criteria:** HUD never overlaps critical map controls and adapts cleanly to portrait/landscape mobile and desktop viewports.
 
-- [ ] **T2.7 `[Medium]` Timeline Bar with Live Ghost Preview (`src/ui/timelineBar.ts`)**
+- [x] **T2.7 `[Medium]` Timeline Bar with Live Ghost Preview (`src/ui/timelineBar.ts`)**
   - **Deps:** `T1.5`, `T2.6`
   - **Description:** Render the top Othercide-style timeline showing unit portraits ordered by next turn CT, active Overwatch/Reaction icons, and a live ghost marker showing where the active unit will land on hover/preview.
   - **Acceptance Criteria:** Hovering any move tile or skill immediately updates the ghost position and Burst indicator.
