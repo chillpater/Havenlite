@@ -172,42 +172,42 @@
 
 ## Milestone 4: Classless Skill Trees, Races, Gear & Loot
 
-- [ ] **T4.1 `[Easy]` Equipment, Waystone & Item Catalog (`src/data/items.ts`)**
+- [x] **T4.1 `[Easy]` Equipment, Waystone & Item Catalog (`src/data/items.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Define Weapons (`Polearm`, `Bow`, `Heavy`, `Sword`, `Knife`, Dwarf-only `Blunderbuss`), Armor, Trinkets (including the **Craftable Waystone**), Consumables/Potions, and Magic Scrolls across starter/crafted tiers and superior dungeon-only rare/boss drop tables. Enforce the rule that Smithy-crafted gear never beats top dungeon drops.
   - **Acceptance Criteria:** Every weapon/item links to its corresponding skill tree ID and 100-AP skill/cooldown definitions.
 
-- [ ] **T4.2 `[Easy]` Launch Hero Races & Racial Skill Options (`src/data/races.ts`)**
+- [x] **T4.2 `[Easy]` Launch Hero Races & Racial Skill Options (`src/data/races.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Define the **3 v1.0 launch races** — **Human** (starter), **Dwarf**, and **Elf** (Guildhall unlocks) — with 6-stat affinities, race-specific skill tree branch options, and exclusive tree tags (Dwarf: Blunderbuss; Elf: Animal Summoning).
   - **Acceptance Criteria:** Race data cleanly integrates with skill tree node visibility and prerequisites.
 
-- [ ] **T4.3 `[Easy]` Skill Tree Data Definitions (`src/data/skillTrees.ts`)**
+- [x] **T4.3 `[Easy]` Skill Tree Data Definitions (`src/data/skillTrees.ts`)**
   - **Deps:** `T4.1`, `T4.2`
   - **Description:** Author structured node graphs (**8–10 nodes/tree**, **5–10 ranks/node**) for: (1) Always-open **6-Stat tree** (Vitality, Might, Agility, Intellect, Resolve, Perception), (2) **7 Item trees** (`Polearm`, `Bow`, `Heavy`, `Sword`, `Knife`, `Potions`, Dwarf `Blunderbuss`), and (3) **7 Magic trees** (`Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark`, Elf `Animal Summoning`).
   - **Acceptance Criteria:** Graph validator unit test confirms no orphan nodes, cyclic prerequisites, or broken IDs.
 
-- [ ] **T4.4 `[Hard]` Classless Skill Tree Engine & Unlock Rules (`src/core/progression.ts`)**
+- [x] **T4.4 `[Hard]` Classless Skill Tree Engine & Unlock Rules (`src/core/progression.ts`)**
   - **Deps:** `T4.3`
   - **Description:** Implement XP/leveling (**1 Skill Point/level**, **no respec**), always-open 6-Stat nodes, battle-use unlock tracking for item trees, magic scroll unlock tracking (gated by Magic Tower), 5-point retirement bypasses (**Training Yard** for item trees, **Magic Tower** for magic trees), and race-specific node checks.
   - **Acceptance Criteria:** Unit tests verify: (a) 6 stats open at Level 0, (b) item/magic trees stay locked until battle-use/scroll unless unlocked via retirement, (c) multi-rank node caps (5–10), (d) racial nodes/trees restricted to matching races.
 
-- [ ] **T4.5 `[Medium]` Village-Only Equipment, Personal Bags & Workshop Cart (`src/core/inventory.ts`)**
+- [x] **T4.5 `[Medium]` Village-Only Equipment, Personal Bags & Workshop Cart (`src/core/inventory.ts`)**
   - **Deps:** `T4.1`
   - **Description:** Manage the 4 equipment slots (Weapon, Armor, Trinket/Waystone, Consumable), village stash, **per-hero personal loot bags** (expanded by Workshop Backpacks; drop on hero's tile on death), and the **shared Workshop Cart** (bulk storage lost only on full wipe). Enforce village-only gear swapping.
   - **Acceptance Criteria:** Unit tests confirm mid-dungeon stash swaps are blocked, personal bag drops on death, and Cart persists as long as at least one hero extracts.
 
-- [ ] **T4.6 `[Medium]` Loot Generation, Chests & Boss Drop Tables (`src/core/loot.ts`)**
+- [x] **T4.6 `[Medium]` Loot Generation, Chests & Boss Drop Tables (`src/core/loot.ts`)**
   - **Deps:** `T1.1`, `T4.1`
   - **Description:** Generate depth-scaled gold, crafting materials, magic scrolls, and rare/boss gear drops with rarity tiers/affixes that outscale Smithy gear.
   - **Acceptance Criteria:** Deeper floors produce statistically better loot; boss kills guarantee high-tier drops.
 
-- [ ] **T4.7 `[Medium]` Skill Tree Viewer & Allocation UI (`src/ui/skillTreeUi.ts`)**
+- [x] **T4.7 `[Medium]` Skill Tree Viewer & Allocation UI (`src/ui/skillTreeUi.ts`)**
   - **Deps:** `T4.4`
   - **Description:** Build an interactive mobile-friendly skill tree UI showing open Stat nodes, locked/unlocked Item & Magic trees, Training Yard mastery badges, and highlighted Race-specific nodes.
   - **Acceptance Criteria:** Players can inspect locked unlock conditions ("Use in battle or retire a hero with 5 pts to Training Yard") and spend skill points smoothly.
 
-- [ ] **T4.8 `[Medium]` Hero Sheet & Village Loadout UI (`src/ui/loadoutUi.ts`)**
+- [x] **T4.8 `[Medium]` Hero Sheet & Village Loadout UI (`src/ui/loadoutUi.ts`)**
   - **Deps:** `T4.5`, `T4.7`
   - **Description:** Build the village hero roster & 4-slot equipment screen showing resulting active skills, AP costs, carry weight, and hero stats before embarking on an expedition.
   - **Acceptance Criteria:** Equipping/unequipping items updates displayed active skills and AP costs immediately.
