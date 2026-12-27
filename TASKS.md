@@ -143,27 +143,27 @@
 
 ## Milestone 3: Intro Mission, Difficulty Lock & Muster Flow
 
-- [ ] **T3.1 `[Easy]` Difficulty, Game Mode & Permanent Lock System (`src/core/difficulty.ts`)**
+- [x] **T3.1 `[Easy]` Difficulty, Game Mode & Permanent Lock System (`src/core/difficulty.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Implement Easy / Normal / Hard presets (starting muster points, intro enemy count, dungeon scaling multipliers) and Story vs. Endless mode rules (Story Mode target floor: **50** on Easy, **100** on Normal/Hard; Endless: uncapped) with immutable playthrough lock enforced at creation and displayed across HUD/modals.
   - **Acceptance Criteria:** Mode and difficulty cannot be changed once a playthrough starts; Normal budget cleanly funds 4 villagers + 1 weapon + 1 item each.
 
-- [ ] **T3.2 `[Easy]` Intro Village Map & Starting Roster Data (`src/data/introVillage.ts`)**
+- [x] **T3.2 `[Easy]` Intro Village Map & Starting Roster Data (`src/data/introVillage.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Port the Oakhaven village map layout, escape tiles, cowering NPC positions, and 8 starting villagers into clean typed data modules.
   - **Acceptance Criteria:** Map loads cleanly in the new Isometric 2.5D renderer with zero obstructed NPCs or blocked paths.
 
-- [ ] **T3.3 `[Medium]` Intro Muster & Loadout Screen (`src/ui/musterScreen.ts`)**
+- [x] **T3.3 `[Medium]` Intro Muster & Loadout Screen (`src/ui/musterScreen.ts`)**
   - **Deps:** `T3.1`, `T3.2`
   - **Description:** Build the mode/difficulty-select → character-muster screen where players spend starting Muster Points to activate 1–4 villagers and equip starter weapon/item loadouts (plus Auto-Kit button). Unactivated villagers spawn as cowering NPCs.
   - **Acceptance Criteria:** Budget math updates live, prevents overspending, and passes the exact squad + NPC roster into the intro battle.
 
-- [ ] **T3.4 `[Medium]` Intro Battle Victory/Loss & Starting Village Bonus (`src/core/introFlow.ts`)**
+- [x] **T3.4 `[Medium]` Intro Battle Victory/Loss & Starting Village Bonus (`src/core/introFlow.ts`)**
   - **Deps:** `T1.8`, `T3.3`
   - **Description:** Handle intro fight completion: tally surviving playable villagers and rescued NPCs, compute the permanent starting village bonus, and transition seamlessly into the Village Hub.
   - **Acceptance Criteria:** Surviving villagers directly convert into starting resources/bonuses; villager death/abduction rules apply only to the intro battle.
 
-- [ ] **T3.5 `[Medium]` Title Screen & 3-Slot Playthrough Selector (`src/ui/titleScreen.ts`)**
+- [x] **T3.5 `[Medium]` Title Screen & 3-Slot Playthrough Selector (`src/ui/titleScreen.ts`)**
   - **Deps:** `T3.1`, `T3.3`
   - **Description:** Build the main title screen with 3 playthrough slots showing locked mode (`Story` / `Endless`), locked difficulty, floor progress (e.g., `Floor 24/50` or `Floor 63`), village summary, and New / Continue / Delete actions.
   - **Acceptance Criteria:** Players can start Story or Endless playthroughs and manage up to 3 independent slots cleanly.
