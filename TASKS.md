@@ -55,27 +55,27 @@
 
 ## Milestone 1: Core Tactical Engine (`src/core/`)
 
-- [ ] **T1.1 `[Easy]` Seeded PRNG Utility (`src/core/rng.ts`)**
+- [x] **T1.1 `[Easy]` Seeded PRNG Utility (`src/core/rng.ts`)**
   - **Deps:** `T0.1`
   - **Description:** Implement a deterministic seeded PRNG (e.g., Mulberry32) so procedural dungeons, loot rolls, and combat tests are reproducible and testable.
   - **Acceptance Criteria:** Unit tests confirm identical sequences from the same seed and state serialization for Ironman saves.
 
-- [ ] **T1.2 `[Medium]` Grid, Movement & A* Pathfinding (`src/core/grid.ts`)**
+- [x] **T1.2 `[Medium]` Grid, Movement & A* Pathfinding (`src/core/grid.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Implement grid bounds, walkability, movement cost per tile (scaled to 100-AP economy), A* pathfinding, and reachable-tile BFS within a given AP budget.
   - **Acceptance Criteria:** Unit tests cover obstacles, unit blocking, exact AP path costs, and unreachable targets.
 
-- [ ] **T1.3 `[Medium]` Line of Sight, Cover & Miasma Tiles (`src/core/los.ts`)**
+- [x] **T1.3 `[Medium]` Line of Sight, Cover & Miasma Tiles (`src/core/los.ts`)**
   - **Deps:** `T1.2`
   - **Description:** Implement Bresenham/supercover LOS, directional half/full cover calculation between attacker and defender, and miasma tile hazard damage/debuff ticks.
   - **Acceptance Criteria:** Unit tests verify cover mitigation from all 4 cardinal directions, wall blocking, and miasma turn-end triggers.
 
-- [ ] **T1.4 `[Hard]` Fog of War & Vision System (`src/core/fog.ts`)**
+- [x] **T1.4 `[Hard]` Fog of War & Vision System (`src/core/fog.ts`)**
   - **Deps:** `T1.3`
   - **Description:** Implement per-tile visibility states (`unseen`, `explored`, `visible`) computed from squad vision radii and LOS, dynamically updating on every step of movement.
   - **Acceptance Criteria:** Enemies and traps in `unseen`/`explored` tiles remain hidden; moving into LOS reveals rooms/corridors and can interrupt movement if a new enemy is spotted.
 
-- [ ] **T1.5 `[Hard]` 100-AP Timeline & Burst Engine (`src/core/timeline.ts`)**
+- [x] **T1.5 `[Hard]` 100-AP Timeline & Burst Engine (`src/core/timeline.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Implement the Othercide-style 100-AP timeline: 100 max AP per turn, linear CT delay equal to AP spent (`CT += apSpent`), flat **`+35 CT` Burst penalty** when spending `>50 AP`, turn advancement, and a pure `previewTimelineAfterAction(state, apCost)` helper for UI ghost previews.
   - **Acceptance Criteria:** Unit tests verify turn ordering, tie-breaking, exact linear + `+35 CT` Burst math, and accurate ghost-preview projections without mutating state.
