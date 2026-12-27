@@ -80,22 +80,22 @@
   - **Description:** Implement the Othercide-style 100-AP timeline: 100 max AP per turn, linear CT delay equal to AP spent (`CT += apSpent`), flat **`+35 CT` Burst penalty** when spending `>50 AP`, turn advancement, and a pure `previewTimelineAfterAction(state, apCost)` helper for UI ghost previews.
   - **Acceptance Criteria:** Unit tests verify turn ordering, tie-breaking, exact linear + `+35 CT` Burst math, and accurate ghost-preview projections without mutating state.
 
-- [ ] **T1.6 `[Hard]` Reaction / Overwatch Interrupt System (`src/core/reactions.ts`)**
+- [x] **T1.6 `[Hard]` Reaction / Overwatch Interrupt System (`src/core/reactions.ts`)**
   - **Deps:** `T1.4`, `T1.5`
   - **Description:** Implement Othercide-style Reaction/Overwatch stances that arm on a unit's turn, watch for trigger conditions (enemy enters range, enemy attacks ally, enemy moves), interrupt mid-action, resolve effect, and expire on the unit's next turn.
   - **Acceptance Criteria:** Unit tests verify movement interruption, attack interruption, AP/stance consumption, and clean expiry.
 
-- [ ] **T1.7 `[Medium]` Combat Action Resolution, Spells, Summons & Status Effects (`src/core/combat.ts`)**
+- [x] **T1.7 `[Medium]` Combat Action Resolution, Spells, Summons & Status Effects (`src/core/combat.ts`)**
   - **Deps:** `T1.3`, `T1.5`, `T1.6`
   - **Description:** Resolve melee/ranged attacks, AP+cooldown magic spells (no Mana bar), Elf **Animal Summoning** (player-controlled summon on the 100-AP timeline, max 1 per caster, scaling with Intellect & node rank), hit/crit/evade rolls, cover modifiers, status effects, force-drop skills, and unit incapacitation/death.
   - **Acceptance Criteria:** Deterministic unit tests verify damage formulas, spell cooldowns, summon lifecycle/cap, status durations, and death/downed transitions.
 
-- [ ] **T1.8 `[Medium]` Abduction, Carry, Rescue & Gear Recovery Mechanics (`src/core/objectives.ts`)**
+- [x] **T1.8 `[Medium]` Abduction, Carry, Rescue & Gear Recovery Mechanics (`src/core/objectives.ts`)**
   - **Deps:** `T1.7`
   - **Description:** Implement goblin pick-up/carry/escape logic for the intro fight, cowering NPC "Send Safe" (1-action trigger to flee toward village wall), and dungeon fallen-hero gear drop tiles that surviving teammates can pick up (respecting carry capacity).
   - **Acceptance Criteria:** Unit tests verify abduction/force-drop, NPC escape completion, and fallen-hero gear recovery.
 
-- [ ] **T1.9 `[Hard]` Tactical AI Controller (`src/core/ai.ts`)**
+- [x] **T1.9 `[Hard]` Tactical AI Controller (`src/core/ai.ts`)**
   - **Deps:** `T1.2`, `T1.3`, `T1.7`, `T1.8`
   - **Description:** Build role-based enemy AI supporting Snatcher/Abductor, Ranged/Slinger, Brute/Frontliner, Caster, and **Intelligent Leader + Minion** coordination (leaders buff/direct weaker minions; monsters respect cover, LOS, and 100-AP Burst tradeoffs).
   - **Acceptance Criteria:** AI never hangs or emits illegal moves; unit tests cover abductor behavior, ranged cover-seeking, and leader/minion priority.
