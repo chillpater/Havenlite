@@ -1,0 +1,4392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Miasma Hold — Oakhaven Gate</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23181c20'/><path d='M16 5l9 6v10l-9 6-9-6V11z' fill='%23dba044'/></svg>" />
+<style>
+  /* Palette: High-fantasy post-apocalyptic ash, stone, warm lantern amber, moss-teal miasma */
+  :root {
+    --bg-deep: #141719;
+    --panel: rgba(20, 24, 27, 0.90);
+    --panel-solid: #1a1f23;
+    --panel-elev: #242a30;
+    --border: rgba(182, 152, 98, 0.34);
+    --border-strong: rgba(212, 178, 114, 0.62);
+    --text: #efe9dc;
+    --text-dim: #a9a292;
+    --text-mute: #747066;
+    --amber: #dba044;
+    --amber-bright: #f2be63;
+    --amber-dim: rgba(219, 160, 68, 0.22);
+    --crimson: #c84b44;
+    --crimson-bright: #e3655d;
+    --sage: #5ea37c;
+    --sage-bright: #7bc49a;
+    --miasma: #679c84;
+    --sky-steel: #6a8fa5;
+    --font-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: var(--font-sans);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #game-root {
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(219, 160, 68, 0.08), transparent 46%),
+      radial-gradient(circle at 50% 96%, rgba(88, 138, 114, 0.16), transparent 48%),
+      #141719;
+  }
+
+  #battle-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+  #battle-canvas.dragging { cursor: grabbing; }
+  #battle-canvas.targeting { cursor: crosshair; }
+
+  /* ---------- TOP HUD: TIMELINE + VIEW CONTROLS ---------- */
+  #top-hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: calc(8px + var(--sat)) calc(10px + var(--sar)) 8px calc(10px + var(--sal));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 20;
+    background: linear-gradient(to bottom, rgba(14, 17, 19, 0.88) 0%, rgba(14, 17, 19, 0.45) 68%, transparent 100%);
+  }
+
+  .hud-pill, .timeline-wrap, .top-controls, #turn-banner { pointer-events: auto; }
+
+  .timeline-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px 8px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+  }
+
+  .timeline-label {
+    font-family: var(--font-serif);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    padding-right: 6px;
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #timeline-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+    min-width: 0;
+    padding: 2px 0;
+  }
+  #timeline-strip::-webkit-scrollbar { display: none; }
+
+  .tl-token {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    padding: 0 7px 0 5px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(34, 39, 44, 0.92);
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+  .tl-token:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .tl-token.team-player { border-left: 3px solid var(--amber); }
+  .tl-token.team-goblin { border-left: 3px solid var(--crimson); }
+  .tl-token.team-npc { border-left: 3px solid var(--sage); }
+  .tl-token.active {
+    background: linear-gradient(135deg, rgba(219, 160, 68, 0.28), rgba(40, 44, 48, 0.96));
+    border-color: var(--amber-bright);
+    box-shadow: 0 0 12px rgba(219, 160, 68, 0.28);
+  }
+  .tl-token.team-goblin.active {
+    background: linear-gradient(135deg, rgba(200, 75, 68, 0.34), rgba(40, 34, 36, 0.96));
+    border-color: var(--crimson-bright);
+  }
+  .tl-token.ghost {
+    border: 1px dashed var(--amber-bright);
+    background: rgba(219, 160, 68, 0.18);
+    color: var(--amber-bright);
+    animation: pulseGhost 1.2s ease-in-out infinite;
+  }
+  @keyframes pulseGhost {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 1; }
+  }
+  .tl-glyph {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .tl-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+  .tl-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .tl-ct {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .tl-hp-bar {
+    position: absolute;
+    left: 3px; right: 3px; bottom: 1px;
+    height: 2px;
+    background: rgba(0,0,0,0.45);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .tl-hp-fill { height: 100%; }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .ctrl-btn {
+    height: 40px;
+    min-width: 40px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  }
+  .ctrl-btn:hover { border-color: var(--border-strong); background: var(--panel-elev); }
+  .ctrl-btn:active { transform: scale(0.96); }
+  .ctrl-btn.primary-toggle {
+    color: var(--amber-bright);
+    border-color: var(--border-strong);
+  }
+
+  /* Compact mission counters chip */
+  #objective-chip {
+    position: absolute;
+    top: calc(56px + var(--sat));
+    left: calc(10px + var(--sal));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(19, 23, 26, 0.78);
+    border: 1px solid rgba(182, 152, 98, 0.24);
+    backdrop-filter: blur(6px);
+    font-size: 11px;
+    color: var(--text-dim);
+    z-index: 15;
+    pointer-events: none;
+  }
+  #objective-chip strong { color: var(--text); font-family: var(--font-mono); font-weight: 700; }
+  .obj-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+  /* ---------- ACTION / ENEMY PHASE BANNER ---------- */
+  #turn-banner {
+    position: absolute;
+    top: calc(56px + var(--sat));
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    padding: 7px 18px;
+    border-radius: 999px;
+    background: rgba(18, 21, 24, 0.9);
+    border: 1px solid var(--border-strong);
+    color: var(--amber-bright);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.24s ease;
+    z-index: 25;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  #turn-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #turn-banner.enemy { color: var(--crimson-bright); border-color: rgba(227, 101, 93, 0.6); }
+  #turn-banner.npc { color: var(--sage-bright); border-color: rgba(123, 196, 154, 0.55); }
+
+  /* ---------- PREVIEW TOOLTIP / CONFIRM BAR ---------- */
+  #preview-card {
+    position: absolute;
+    right: calc(12px + var(--sar));
+    top: calc(60px + var(--sat));
+    width: min(260px, calc(100vw - 24px));
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(18, 22, 25, 0.94);
+    border: 1px solid var(--border-strong);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    z-index: 22;
+    display: none;
+    pointer-events: auto;
+  }
+  #preview-card.show { display: block; }
+  .pv-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .pv-title {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    color: var(--amber-bright);
+    font-weight: 700;
+  }
+  .pv-cost {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--amber-dim);
+    color: var(--amber-bright);
+  }
+  .pv-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+    margin: 6px 0;
+  }
+  .pv-stat {
+    background: rgba(255,255,255,0.04);
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .pv-stat strong {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+  }
+  .pv-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .pv-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .pv-tag.good { background: rgba(94, 163, 124, 0.22); color: var(--sage-bright); }
+  .pv-tag.warn { background: rgba(219, 160, 68, 0.22); color: var(--amber-bright); }
+  .pv-tag.bad { background: rgba(200, 75, 68, 0.22); color: var(--crimson-bright); }
+  .pv-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .pv-btn {
+    flex: 1;
+    height: 36px;
+    border-radius: 7px;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(180deg, #b88230, #8a5e1f);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+  }
+  .pv-btn.cancel {
+    flex: 0 0 auto;
+    padding: 0 12px;
+    background: rgba(255,255,255,0.07);
+    border-color: rgba(255,255,255,0.18);
+    color: var(--text-dim);
+  }
+
+  /* ---------- BOTTOM HUD: UNIT CARD & ACTIONS ---------- */
+  #bottom-hud {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 10px calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 20;
+    background: linear-gradient(to top, rgba(12, 15, 17, 0.92) 0%, rgba(12, 15, 17, 0.52) 62%, transparent 100%);
+  }
+
+  #dock {
+    pointer-events: auto;
+    width: min(920px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  #unit-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 175px;
+    padding-right: 10px;
+    border-right: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #unit-portrait {
+    width: 44px;
+    height: 44px;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: #23282d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .unit-lvl {
+    position: absolute;
+    right: -4px; bottom: -4px;
+    background: var(--amber);
+    color: #161411;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    line-height: 1.2;
+  }
+
+  .unit-info { flex: 1; min-width: 0; }
+  .unit-name-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  #unit-name {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #unit-role {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    white-space: nowrap;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .hp-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(0,0,0,0.48);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #a63d37, #d45b52);
+    transition: width 0.2s ease;
+  }
+  .ap-pips {
+    flex: 1;
+    display: flex;
+    gap: 2px;
+    position: relative;
+    align-items: center;
+  }
+  .ap-pip {
+    flex: 1;
+    height: 7px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    transition: background 0.15s;
+  }
+  .ap-pip.avail { background: var(--amber); }
+  .ap-pip.avail.burst { background: #e87a38; }
+  .ap-pip.preview {
+    background: rgba(255, 240, 195, 0.92);
+    box-shadow: 0 0 6px rgba(242, 190, 99, 0.7);
+  }
+  .ap-pip.spent { background: rgba(219, 160, 68, 0.24); }
+  .ap-split-mark {
+    width: 2px;
+    height: 11px;
+    background: var(--text);
+    opacity: 0.75;
+    border-radius: 1px;
+    flex-shrink: 0;
+    margin: 0 1px;
+  }
+
+  #actions-strip {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  #actions-strip::-webkit-scrollbar { display: none; }
+
+  .act-btn {
+    position: relative;
+    min-width: 72px;
+    height: 54px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(33, 38, 43, 0.92);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    outline: none;
+    flex-shrink: 0;
+    transition: border-color 0.14s, background 0.14s, transform 0.1s;
+  }
+  .act-btn:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(45, 51, 57, 0.96); }
+  .act-btn:active:not(:disabled) { transform: scale(0.96); }
+  .act-btn.selected {
+    border-color: var(--amber-bright);
+    background: linear-gradient(180deg, rgba(219, 160, 68, 0.28), rgba(40, 36, 28, 0.95));
+    box-shadow: 0 0 14px rgba(219, 160, 68, 0.26);
+  }
+  .act-btn.rescue-glow {
+    border-color: var(--sage-bright);
+    box-shadow: 0 0 12px rgba(123, 196, 154, 0.4);
+  }
+  .act-btn:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+  .act-icon { font-size: 16px; line-height: 1; }
+  .act-label { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .act-ap {
+    position: absolute;
+    top: 3px; right: 4px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--amber-bright);
+    background: rgba(0, 0, 0, 0.48);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .act-ap.burst-warn { color: #ff9a5b; }
+
+  #end-turn-btn {
+    min-width: 82px;
+    height: 54px;
+    padding: 4px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(212, 178, 114, 0.58);
+    background: linear-gradient(180deg, rgba(168, 120, 44, 0.9), rgba(114, 77, 25, 0.95));
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: filter 0.14s, transform 0.1s;
+  }
+  #end-turn-btn:hover:not(:disabled) { filter: brightness(1.1); }
+  #end-turn-btn:active:not(:disabled) { transform: scale(0.96); }
+  #end-turn-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .end-title { font-family: var(--font-serif); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+  .end-delay { font-family: var(--font-mono); font-size: 10px; color: rgba(255, 240, 210, 0.88); }
+
+  /* Subtle combat log toast */
+  #log-line {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+    max-width: min(680px, 95vw);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 15px;
+    pointer-events: none;
+  }
+
+  /* Zoom mini-controls (bottom-right above dock on desktop, side on mobile) */
+  #cam-controls {
+    position: absolute;
+    right: calc(10px + var(--sar));
+    bottom: calc(96px + var(--sab));
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 16;
+  }
+  .cam-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .cam-btn:hover { border-color: var(--border-strong); background: var(--panel-elev); }
+
+  /* ---------- MODALS (TITLE / HELP / RESULTS) ---------- */
+  .overlay-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: radial-gradient(circle at center, rgba(16, 19, 21, 0.56), rgba(10, 12, 14, 0.86));
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 50;
+  }
+  .overlay-screen.hidden { display: none; }
+
+  .modal-card {
+    width: min(500px, 100%);
+    max-height: 90dvh;
+    overflow-y: auto;
+    background: rgba(21, 25, 29, 0.96);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 24px 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--miasma);
+    margin-bottom: 6px;
+  }
+  .modal-card h1, .modal-card h2 {
+    font-family: var(--font-serif);
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: 0.03em;
+    color: var(--text);
+  }
+  .modal-card h1 { font-size: clamp(28px, 6vw, 38px); line-height: 1.05; }
+  .modal-card h2 { font-size: 24px; }
+  .modal-sub {
+    margin: 10px 0 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text-dim);
+  }
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+    margin: 14px 0;
+  }
+  .option-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .option-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-dim);
+  }
+  .seg-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .seg-group.two { grid-template-columns: repeat(2, 1fr); }
+  .seg-btn {
+    padding: 9px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-dim);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .seg-btn:hover { border-color: var(--border); color: var(--text); }
+  .seg-btn.active {
+    background: var(--amber-dim);
+    border-color: var(--amber-bright);
+    color: var(--amber-bright);
+  }
+
+  .cta-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 6px;
+    border-radius: 9px;
+    border: 1px solid var(--amber-bright);
+    background: linear-gradient(180deg, #c68d35, #8e5f1e);
+    color: #fff;
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(198, 141, 53, 0.28);
+    transition: filter 0.15s, transform 0.1s;
+  }
+  .cta-btn:hover { filter: brightness(1.08); }
+  .cta-btn:active { transform: scale(0.985); }
+
+  .brief-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+  .brief-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.07);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.38;
+  }
+  .brief-item strong { color: var(--text); display: block; font-size: 12px; margin-bottom: 2px; }
+
+  .result-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+  .result-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    font-size: 12.5px;
+  }
+  .result-name { font-weight: 600; color: var(--text); }
+  .result-detail { font-size: 11px; color: var(--text-dim); }
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 7px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .badge.lvl { background: var(--amber-dim); color: var(--amber-bright); border: 1px solid rgba(242,190,99,0.4); }
+  .badge.safe { background: rgba(94, 163, 124, 0.22); color: var(--sage-bright); }
+  .badge.lost { background: rgba(200, 75, 68, 0.25); color: var(--crimson-bright); }
+  .badge.rec { background: rgba(106, 143, 165, 0.24); color: #9fc5dc; }
+
+  .help-list { font-size: 12.5px; line-height: 1.55; color: var(--text-dim); margin: 10px 0; padding-left: 16px; }
+  .help-list li { margin-bottom: 6px; }
+  .help-list strong { color: var(--text); }
+
+  /* ---------- MOBILE RESPONSIVE ---------- */
+  @media (max-width: 680px) {
+    .timeline-label { display: none; }
+    .ctrl-btn { height: 36px; min-width: 36px; padding: 0 8px; font-size: 11px; }
+    .tl-token { height: 30px; padding: 0 5px 0 4px; }
+    .tl-name { font-size: 10px; max-width: 48px; overflow: hidden; text-overflow: ellipsis; }
+    #dock {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 7px;
+      padding: 7px 8px;
+    }
+    #unit-card {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      padding-right: 0;
+      padding-bottom: 6px;
+      min-width: 0;
+    }
+    .mobile-action-row {
+      display: flex;
+      align-items: stretch;
+      gap: 5px;
+      width: 100%;
+    }
+    .act-btn { min-width: 64px; height: 50px; padding: 4px 6px; }
+    #end-turn-btn { min-width: 72px; height: 50px; }
+    #objective-chip { font-size: 10px; gap: 7px; padding: 4px 8px; top: calc(52px + var(--sat)); }
+    #preview-card {
+      left: calc(10px + var(--sal));
+      right: calc(10px + var(--sar));
+      top: auto;
+      bottom: calc(136px + var(--sab));
+      width: auto;
+    }
+    #cam-controls { bottom: calc(136px + var(--sab)); }
+    .brief-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- LOCKED DIFFICULTY BADGE & MUSTER SCREEN ---------- */
+  .diff-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid rgba(212, 178, 114, 0.45);
+    background: rgba(219, 160, 68, 0.14);
+    color: var(--amber-bright);
+    white-space: nowrap;
+  }
+  .diff-badge.easy { border-color: rgba(123, 196, 154, 0.5); background: rgba(94, 163, 124, 0.16); color: var(--sage-bright); }
+  .diff-badge.hard { border-color: rgba(227, 101, 93, 0.55); background: rgba(200, 75, 68, 0.18); color: var(--crimson-bright); }
+
+  .diff-opt-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .seg-btn.active .diff-opt-sub { color: rgba(242, 206, 130, 0.85); }
+
+  .muster-card {
+    width: min(880px, 100%);
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px;
+  }
+  .muster-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .muster-pts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .pts-num {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--amber-bright);
+    line-height: 1.1;
+  }
+  .pts-sub {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-dim);
+  }
+  .muster-body {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .roster-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    align-content: start;
+  }
+  .vill-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 9px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(28, 33, 38, 0.9);
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .vill-card:hover { border-color: var(--border); }
+  .vill-card.active-unit {
+    border-color: rgba(219, 160, 68, 0.55);
+    background: rgba(44, 38, 28, 0.72);
+  }
+  .vill-card.selected {
+    border-color: var(--amber-bright);
+    box-shadow: 0 0 0 1px rgba(242, 190, 99, 0.35), 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  .vill-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .vill-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: 14px;
+    color: #fff;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.2);
+    position: relative;
+  }
+  .vill-name { font-family: var(--font-serif); font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.1; }
+  .vill-stats { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+  .vill-gear {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-height: 18px;
+  }
+  .gear-pill {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.07);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .gear-pill.equipped { background: rgba(219, 160, 68, 0.18); color: var(--amber-bright); }
+  .vill-toggle {
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .vill-toggle:hover:not(:disabled) { border-color: var(--border-strong); background: rgba(219,160,68,0.18); }
+  .vill-toggle.on {
+    border-color: rgba(123, 196, 154, 0.55);
+    background: rgba(94, 163, 124, 0.18);
+    color: var(--sage-bright);
+  }
+  .vill-toggle:disabled { opacity: 0.36; cursor: not-allowed; }
+
+  .equip-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(26, 30, 35, 0.92);
+    align-content: start;
+  }
+  .equip-empty {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    padding: 20px 8px;
+    text-align: center;
+  }
+  .equip-group-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.11em;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+  .gear-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+  .gear-opt {
+    text-align: left;
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.11);
+    background: rgba(255,255,255,0.035);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .gear-opt:hover:not(:disabled) { border-color: var(--border); background: rgba(255,255,255,0.07); }
+  .gear-opt.chosen {
+    border-color: var(--amber-bright);
+    background: var(--amber-dim);
+  }
+  .gear-opt:disabled { opacity: 0.35; cursor: not-allowed; }
+  .go-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .go-cost { font-family: var(--font-mono); font-size: 10px; color: var(--amber-bright); }
+  .go-desc { font-size: 10px; color: var(--text-dim); margin-top: 2px; line-height: 1.25; }
+
+  .skill-preview-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .skill-chip {
+    font-size: 10.5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text);
+  }
+  .skill-chip span { color: var(--amber-bright); font-family: var(--font-mono); font-size: 9.5px; margin-left: 3px; }
+
+  .muster-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .muster-foot-btns { display: flex; gap: 7px; align-items: center; }
+
+  @media (max-width: 720px) {
+    .muster-card { padding: 14px 12px; gap: 9px; }
+    .muster-body { grid-template-columns: 1fr; }
+    .roster-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .gear-list { grid-template-columns: 1fr; }
+    .muster-foot { flex-direction: column; align-items: stretch; }
+    .muster-foot-btns { width: 100%; }
+    .muster-foot-btns .cta-btn { flex: 1.5; margin-top: 0; }
+    .muster-foot-btns .seg-btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<div id="game-root">
+  <canvas id="battle-canvas"></canvas>
+
+  <!-- TOP HUD -->
+  <header id="top-hud">
+    <div class="timeline-wrap">
+      <div class="timeline-label">Timeline</div>
+      <div id="timeline-strip"></div>
+    </div>
+    <div class="top-controls">
+      <button id="view-toggle-btn" class="ctrl-btn primary-toggle" title="Switch Top-Down 2D / Isometric 2.5D">ISO 2.5D</button>
+      <button id="mute-btn" class="ctrl-btn" title="Toggle sound">♪</button>
+      <button id="help-btn" class="ctrl-btn" title="How to play">?</button>
+    </div>
+  </header>
+
+  <div id="objective-chip">
+    <span id="obj-diff" class="diff-badge">NORMAL</span>
+    <span><i class="obj-dot" style="background:var(--sage)"></i>Saved <strong id="obj-saved">0/4</strong></span>
+    <span><i class="obj-dot" style="background:var(--crimson)"></i>Goblins <strong id="obj-goblins">7</strong></span>
+    <span id="obj-abduct-wrap" style="display:none"><i class="obj-dot" style="background:#e39b44"></i>Taken <strong id="obj-abducted">0</strong></span>
+  </div>
+
+  <div id="turn-banner"></div>
+
+  <!-- TARGET / MOVE PREVIEW CARD -->
+  <aside id="preview-card">
+    <div class="pv-head">
+      <div id="pv-title" class="pv-title">Attack</div>
+      <div id="pv-cost" class="pv-cost">2 AP</div>
+    </div>
+    <div id="pv-desc" style="font-size:11.5px;color:var(--text-dim);line-height:1.35;"></div>
+    <div id="pv-stats" class="pv-stats"></div>
+    <div id="pv-tags" class="pv-tags"></div>
+    <div class="pv-actions">
+      <button id="pv-confirm" class="pv-btn">Confirm</button>
+      <button id="pv-cancel" class="pv-btn cancel">Cancel</button>
+    </div>
+  </aside>
+
+  <!-- CAMERA MINI CONTROLS -->
+  <div id="cam-controls">
+    <button id="zoom-in-btn" class="cam-btn" title="Zoom in">+</button>
+    <button id="zoom-out-btn" class="cam-btn" title="Zoom out">−</button>
+    <button id="center-btn" class="cam-btn" title="Focus active unit">◎</button>
+  </div>
+
+  <!-- BOTTOM DOCK -->
+  <footer id="bottom-hud">
+    <div id="log-line">Defend Oakhaven Gate from the miasma raiders.</div>
+    <div id="dock">
+      <div id="unit-card">
+        <div id="unit-portrait">B<span id="unit-lvl" class="unit-lvl">1</span></div>
+        <div class="unit-info">
+          <div class="unit-name-row">
+            <span id="unit-name">Bram</span>
+            <span id="unit-role">Farmer</span>
+          </div>
+          <div class="bar-row">
+            <span>HP</span>
+            <div class="hp-track"><div id="unit-hp-fill" class="hp-fill" style="width:100%"></div></div>
+            <span id="unit-hp-text">14/14</span>
+          </div>
+          <div class="bar-row">
+            <span>AP</span>
+            <div id="unit-ap-pips" class="ap-pips"></div>
+            <span id="unit-ap-text">8/8</span>
+          </div>
+        </div>
+      </div>
+      <div class="mobile-action-row" style="display:flex;flex:1;min-width:0;gap:6px;align-items:stretch;">
+        <div id="actions-strip"></div>
+        <button id="end-turn-btn">
+          <span class="end-title">End Turn</span>
+          <span id="end-turn-delay" class="end-delay">+40 CT</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- TITLE SCREEN -->
+  <section id="title-screen" class="overlay-screen">
+    <div class="modal-card">
+      <div class="eyebrow">Oakhaven Gate · First Raid</div>
+      <h1>Miasma Hold</h1>
+      <p class="modal-sub">
+        The dungeon fissures breathe pale rot across the valley. Choose your playthrough difficulty, muster up to four villagers with gear, and protect the townsfolk cowering outside Oakhaven's stone wall.
+      </p>
+      <div class="brief-grid">
+        <div class="brief-item"><strong>Equipment = Skills</strong>No classes. Every villager's skills come directly from their equipped weapon and item.</div>
+        <div class="brief-item"><strong>Timeline &amp; AP</strong>8 max AP. Crossing the 4 AP notch triggers a <em>Burst</em> delay on your next turn.</div>
+        <div class="brief-item"><strong>Rescue Folk</strong>Stop beside a cowering villager and spend <strong style="white-space:nowrap;">1&nbsp;AP</strong> to send them running for the gate.</div>
+        <div class="brief-item"><strong>Force Drops</strong>Kill a carrier—or hit them with <em>Shove</em>, <em>Chop</em>, or <em>Flare</em>—to free captives.</div>
+      </div>
+      <div class="divider"></div>
+      <div class="option-row">
+        <div class="option-label">Difficulty (locked permanently for this playthrough)</div>
+        <div class="seg-group" id="difficulty-group">
+          <button class="seg-btn" data-diff="easy">Easy<span class="diff-opt-sub">5 Goblins · 100 pts</span></button>
+          <button class="seg-btn active" data-diff="normal">Normal<span class="diff-opt-sub">7 Goblins · 80 pts</span></button>
+          <button class="seg-btn" data-diff="hard">Hard<span class="diff-opt-sub">10 Goblins · 62 pts</span></button>
+        </div>
+      </div>
+      <div class="option-row">
+        <div class="option-label">Camera Perspective (switchable anytime)</div>
+        <div class="seg-group two" id="view-start-group">
+          <button class="seg-btn active" data-view="iso">Isometric 2.5D</button>
+          <button class="seg-btn" data-view="2d">Top-Down 2D</button>
+        </div>
+      </div>
+      <button id="start-btn" class="cta-btn">Start Playthrough</button>
+    </div>
+  </section>
+
+  <!-- CHARACTER SELECT & EQUIPMENT (MUSTER) SCREEN -->
+  <section id="muster-screen" class="overlay-screen hidden">
+    <div class="modal-card muster-card">
+      <div class="muster-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="eyebrow" style="margin:0;">Oakhaven Village Muster</span>
+            <span id="muster-diff-badge" class="diff-badge">NORMAL</span>
+          </div>
+          <h2 style="font-size:22px;">Activate &amp; Equip Villagers</h2>
+        </div>
+        <div class="muster-pts">
+          <div id="muster-pts-left" class="pts-num">80 / 80</div>
+          <div class="pts-sub">Points Remaining</div>
+        </div>
+      </div>
+
+      <div class="muster-body">
+        <div>
+          <div class="equip-group-title" style="margin-bottom:6px;">Townsfolk (Activate 1–4 · 10 pts each)</div>
+          <div id="muster-roster" class="roster-grid"></div>
+        </div>
+        <div id="muster-equip" class="equip-panel"></div>
+      </div>
+
+      <div class="muster-foot">
+        <div id="muster-summary" style="font-size:12px;color:var(--text-dim);">Squad: 0/4 · Cowering NPCs on map: 8</div>
+        <div class="muster-foot-btns">
+          <button id="auto-kit-btn" class="seg-btn">Auto-Kit</button>
+          <button id="deploy-btn" class="cta-btn" style="width:auto;padding:0 22px;height:42px;margin-top:0;font-size:13.5px;" disabled>Deploy to Gate</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP MODAL -->
+  <section id="help-screen" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="eyebrow" style="margin:0;">Field Manual</div>
+        <span id="help-diff-badge" class="diff-badge">NORMAL</span>
+      </div>
+      <h2 style="margin-top:4px;">How to Command</h2>
+      <ul class="help-list">
+        <li><strong>Gear Grants Skills:</strong> Villagers have no fixed classes. Weapons unlock attack skills and items unlock support gear like Healing Poultice, Ward Flare, or Iron Buckler.</li>
+        <li><strong>Move &amp; Act:</strong> Drag to pan, pinch or scroll to zoom. On mobile, tap once to preview and tap again (or hit <em>Confirm</em>) to execute. On desktop, hover to preview and click to act.</li>
+        <li><strong>Othercide Timeline:</strong> The top bar shows upcoming turn order. Spending <strong>0–4 AP</strong> keeps a quick recovery. Crossing <strong>5+ AP</strong> triggers a <strong>Burst (+30 CT)</strong> delay—watch the ghost marker shift on the timeline!</li>
+        <li><strong>Cowering Villagers (green ring):</strong> Un-activated villagers cower outside the wall. Stand adjacent and use <strong>Send Safe (1 AP)</strong> to send them running for the gate.</li>
+        <li><strong>Incapacitated Allies:</strong> At 0 HP, villagers fall incapacitated rather than dying. Goblins will try to pick them up and escape into the southern miasma. Revive them with <strong>Stabilize (2 AP)</strong>, <strong>Poultice</strong>, or <strong>Bandage</strong>.</li>
+        <li><strong>Cover &amp; Miasma:</strong> Fences, crates, and hay bales give <strong>Half Cover</strong> (−25% hit, −1 damage). Standing in deep miasma drains 1 HP per turn from humans.</li>
+      </ul>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button id="remuster-from-help" class="seg-btn" style="flex:1;">Remuster</button>
+        <button id="new-run-from-help" class="seg-btn" style="flex:1;">New Run</button>
+        <button id="close-help-btn" class="cta-btn" style="flex:1.2;margin-top:0;height:40px;font-size:13px;">Return</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS MODAL -->
+  <section id="results-screen" class="overlay-screen hidden">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div id="res-eyebrow" class="eyebrow" style="margin:0;">Skirmish Ended</div>
+        <span id="res-diff-badge" class="diff-badge">NORMAL</span>
+      </div>
+      <h2 id="res-title" style="margin-top:4px;">Oakhaven Holds</h2>
+      <p id="res-sub" class="modal-sub"></p>
+      <div class="option-label" style="margin-bottom:4px;">Defenders</div>
+      <div id="res-players" class="result-list"></div>
+      <div class="option-label" style="margin:12px 0 4px;">Townsfolk</div>
+      <div id="res-npcs" class="result-list"></div>
+      <div class="divider"></div>
+      <p style="font-size:11.5px;color:var(--text-mute);margin:0 0 12px;line-height:1.4;">
+        Difficulty is permanently locked for this playthrough. Surviving defenders who remain un-abducted earn experience and level up for the future overworld &amp; town upgrade layer.
+      </p>
+      <div style="display:flex;gap:8px;">
+        <button id="new-run-btn" class="seg-btn" style="flex:1;height:44px;">New Playthrough</button>
+        <button id="replay-btn" class="cta-btn" style="flex:1.6;margin-top:0;height:44px;font-size:14px;">Remuster &amp; Replay</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & CONFIGURATION
+  // =========================================================================
+  const MAP_W = 18;
+  const MAP_H = 14;
+  const MAX_AP = 8;
+  const BURST_THRESHOLD = 4; // Spending > 4 AP adds Othercide-style Burst delay
+
+  // Terrain types
+  const T = {
+    GRASS: 0,
+    ROAD: 1,
+    WALL: 2,        // Tall stone village wall (blocks move + LOS)
+    COTTAGE: 3,     // Tall thatched cottage (blocks move + LOS)
+    GATE_FLOOR: 4,  // Open gatehouse floor (safe zone!)
+    SAFE: 5,        // Inside village wall courtyard (safe zone!)
+    FENCE: 6,       // Low wooden fence (half cover, blocks move, allows LOS)
+    CRATE: 7,       // Supply crate / barrel (half cover, blocks move, allows LOS)
+    HAY: 8,         // Hay bale (half cover, blocks move, allows LOS)
+    WELL: 9,        // Village stone well (half cover, blocks move, allows LOS)
+    TREE: 10,       // Orchard / ash tree (half cover, blocks move, allows LOS)
+    MIASMA: 11,     // Walkable southern corrupted mist (escape edge on bottom/corners)
+    ESCAPE: 12,     // Miasma escape frontier tile
+    RUIN: 13        // Crumbling low stone wall (half cover, blocks move, allows LOS)
+  };
+
+  const BLOCKS_MOVE = new Set([T.WALL, T.COTTAGE, T.FENCE, T.CRATE, T.HAY, T.WELL, T.TREE, T.RUIN]);
+  const BLOCKS_LOS = new Set([T.WALL, T.COTTAGE]);
+  const HALF_COVER = new Set([T.FENCE, T.CRATE, T.HAY, T.WELL, T.TREE, T.RUIN]);
+
+  // Permanent playthrough difficulty presets
+  // Normal (80 pts) = 4 villagers (40) + 4 standard weapons (24) + 4 standard items (16)
+  const DIFFICULTIES = {
+    easy:   { id: 'easy',   label: 'Easy',   goblins: 5,  points: 100 },
+    normal: { id: 'normal', label: 'Normal', goblins: 7,  points: 80  },
+    hard:   { id: 'hard',   label: 'Hard',   goblins: 10, points: 62  }
+  };
+  const ACTIVATE_COST = 10;
+  const MAX_SQUAD = 4;
+
+  // Classless village roster — all skills come from equipped weapon + item
+  const VILLAGER_POOL = [
+    { id: 'bram',   name: 'Bram',         glyph: 'B', hp: 13, speed: 1.02, color: '#8a6842', accent: '#d8a657', look: 'straw' },
+    { id: 'lyra',   name: 'Lyra',         glyph: 'L', hp: 11, speed: 1.12, color: '#4c6d56', accent: '#9bc49a', look: 'hood'  },
+    { id: 'torin',  name: 'Torin',        glyph: 'T', hp: 14, speed: 0.96, color: '#7a3f38', accent: '#d67c5c', look: 'plain' },
+    { id: 'maren',  name: 'Maren',        glyph: 'M', hp: 11, speed: 1.07, color: '#4d6574', accent: '#94bfd4', look: 'shawl' },
+    { id: 'aldous', name: 'Elder Aldous', glyph: 'A', hp: 10, speed: 1.04, color: '#6b675c', accent: '#c8b482', look: 'straw' },
+    { id: 'hilda',  name: 'Baker Hilda',  glyph: 'H', hp: 13, speed: 0.98, color: '#7b5c58', accent: '#d49e8a', look: 'shawl' },
+    { id: 'pip',    name: 'Weaver Pip',   glyph: 'P', hp: 11, speed: 1.10, color: '#5b6d67', accent: '#8bc4b2', look: 'hood'  },
+    { id: 'tobi',   name: 'Young Tobi',   glyph: 'Y', hp: 10, speed: 1.14, color: '#7d6f50', accent: '#dfbe78', look: 'plain' }
+  ];
+
+  const WEAPONS = {
+    none:      { id: 'none',      name: 'Unarmed',     cost: 0, desc: 'Bare hands (light Shove)',       skills: ['unarmed_shove'] },
+    pitchfork: { id: 'pitchfork', name: 'Pitchfork',   cost: 6, desc: 'Reach 2 · Push & Drop',          skills: ['thrust', 'shove'] },
+    shortbow:  { id: 'shortbow',  name: 'Shortbow',    cost: 6, desc: 'Rng 2–6 · Pin Delay',            skills: ['arrow', 'hamstring'] },
+    hatchet:   { id: 'hatchet',   name: 'Hatchet',     cost: 6, desc: 'Heavy Chop · Cleave',            skills: ['chop', 'cleave'] },
+    staff:     { id: 'staff',     name: 'Ash Staff',   cost: 6, desc: 'Delay Strike · Sweep',           skills: ['staff', 'brace_sweep'] },
+    spear:     { id: 'spear',     name: 'Iron Spear',  cost: 9, desc: 'High dmg reach 2 · Shove',       skills: ['impale', 'shove'] },
+    longbow:   { id: 'longbow',   name: 'Hunting Bow', cost: 9, desc: 'Rng 2–7 · High dmg · Pin',       skills: ['powershot', 'hamstring'] }
+  };
+
+  const ITEMS = {
+    none:     { id: 'none',     name: 'None',             cost: 0, desc: 'No equipped item',              skills: [] },
+    poultice: { id: 'poultice', name: 'Healing Poultice', cost: 4, desc: 'Heal 6 or revive (rng 2)',      skills: ['poultice'], canRevive: true },
+    flare:    { id: 'flare',    name: 'Ward Flare',       cost: 4, desc: 'AoE burst · Forces drops',      skills: ['flare'] },
+    bandage:  { id: 'bandage',  name: 'Bandage Wrap',     cost: 3, desc: 'Heal 5 or revive (adj)',        skills: ['bandage'], canRevive: true },
+    smoke:    { id: 'smoke',    name: 'Smoke Herb',       cost: 4, desc: 'Shroud self/ally (+30% evade)', skills: ['smoke'] },
+    buckler:  { id: 'buckler',  name: 'Iron Buckler',     cost: 5, desc: 'Brace self (+defense, 1 AP)',   skills: ['guard'] },
+    lantern:  { id: 'lantern',  name: 'Lantern Charm',    cost: 6, desc: 'Delay +35 CT · Forces drop',    skills: ['lantern'] }
+  };
+
+  // Skill catalog (granted by equipped weapon/item + universal rescue/stabilize)
+  const SKILLS = {
+    move: {
+      id: 'move', name: 'Move', icon: '⇢', ap: 0, costPerTile: 1,
+      type: 'move', desc: 'Move along path (1 AP per tile).'
+    },
+    unarmed_shove: {
+      id: 'unarmed_shove', name: 'Shove', icon: '⇥', ap: 2, minRange: 1, maxRange: 1,
+      dmg: [1, 2], acc: 86, type: 'attack', knockback: 1, forceDrop: true, requiresLos: true,
+      desc: 'Barehanded shove. Pushes 1 tile & forces captive drop.'
+    },
+    thrust: {
+      id: 'thrust', name: 'Thrust', icon: '⟁', ap: 2, minRange: 1, maxRange: 2,
+      dmg: [4, 6], acc: 86, type: 'attack', requiresLos: true,
+      desc: 'Long pitchfork strike (reach 2).'
+    },
+    impale: {
+      id: 'impale', name: 'Impale', icon: '⟁', ap: 3, minRange: 1, maxRange: 2,
+      dmg: [6, 8], acc: 88, type: 'attack', requiresLos: true,
+      desc: 'Heavy iron spear lunge (reach 2).'
+    },
+    shove: {
+      id: 'shove', name: 'Shove', icon: '⇥', ap: 2, minRange: 1, maxRange: 1,
+      dmg: [2, 3], acc: 92, type: 'attack', knockback: 1, forceDrop: true, requiresLos: true,
+      desc: 'Pushes foe 1 tile, slams walls (+2 dmg), forces captive drop.'
+    },
+    arrow: {
+      id: 'arrow', name: 'Arrow', icon: '➵', ap: 3, minRange: 2, maxRange: 6,
+      dmg: [4, 6], acc: 82, type: 'attack', requiresLos: true, projectile: 'arrow',
+      desc: 'Shortbow shot. Cover reduces hit chance & damage.'
+    },
+    powershot: {
+      id: 'powershot', name: 'Power Shot', icon: '➵', ap: 3, minRange: 2, maxRange: 7,
+      dmg: [6, 8], acc: 85, type: 'attack', requiresLos: true, projectile: 'arrow',
+      desc: 'Long-range hunting bow shot.'
+    },
+    hamstring: {
+      id: 'hamstring', name: 'Pin Shot', icon: '⧗', ap: 3, minRange: 2, maxRange: 5,
+      dmg: [2, 4], acc: 84, type: 'attack', delayTarget: 55, requiresLos: true, projectile: 'arrow',
+      desc: 'Delays enemy next turn (+55 CT) and slows escape.'
+    },
+    chop: {
+      id: 'chop', name: 'Chop', icon: '⚔', ap: 3, minRange: 1, maxRange: 1,
+      dmg: [6, 8], acc: 84, type: 'attack', forceDrop: true, requiresLos: true,
+      desc: 'Heavy hatchet blow. Forces goblin to drop any captive!'
+    },
+    cleave: {
+      id: 'cleave', name: 'Cleave', icon: '⌒', ap: 4, minRange: 1, maxRange: 1,
+      dmg: [4, 6], acc: 78, type: 'attack', aoeAdjacent: true, requiresLos: true,
+      desc: 'Sweeps target and any foes adjacent to both.'
+    },
+    staff: {
+      id: 'staff', name: 'Strike', icon: '│', ap: 2, minRange: 1, maxRange: 1,
+      dmg: [3, 4], acc: 88, type: 'attack', delayTarget: 25, requiresLos: true,
+      desc: 'Ash-staff crack that slightly delays the foe (+25 CT).'
+    },
+    brace_sweep: {
+      id: 'brace_sweep', name: 'Sweep', icon: '↺', ap: 2, minRange: 1, maxRange: 1,
+      dmg: [2, 3], acc: 90, type: 'attack', knockback: 1, forceDrop: true, requiresLos: true,
+      desc: 'Low staff sweep that trips & knocks a foe back 1 tile.'
+    },
+    poultice: {
+      id: 'poultice', name: 'Poultice', icon: '✚', ap: 2, minRange: 1, maxRange: 2,
+      heal: 6, reviveHp: 5, type: 'heal', requiresLos: false,
+      desc: 'Heals 6 HP or revives an incapacitated villager (5 HP).'
+    },
+    bandage: {
+      id: 'bandage', name: 'Bandage', icon: '✚', ap: 2, minRange: 1, maxRange: 1,
+      heal: 5, reviveHp: 4, type: 'heal', diagonal: true, requiresLos: false,
+      desc: 'Heals 5 HP or revives an adjacent downed villager (4 HP).'
+    },
+    flare: {
+      id: 'flare', name: 'Ward Flare', icon: '✦', ap: 3, minRange: 1, maxRange: 4,
+      dmg: [2, 3], acc: 95, type: 'attack', forceDrop: true, aoeRadius: 1,
+      requiresLos: true, projectile: 'flare',
+      desc: 'Herb flare splashes 1-tile radius & startles carriers into dropping captives.'
+    },
+    lantern: {
+      id: 'lantern', name: 'Lantern Flash', icon: '☼', ap: 2, minRange: 1, maxRange: 3,
+      dmg: [2, 3], acc: 95, type: 'attack', delayTarget: 35, forceDrop: true,
+      requiresLos: true, projectile: 'flare',
+      desc: 'Blinding ward light: +35 CT delay and forces captive drop.'
+    },
+    guard: {
+      id: 'guard', name: 'Buckler Guard', icon: '⛨', ap: 1, minRange: 0, maxRange: 0,
+      type: 'buff', selfOnly: true, desc: 'Raise iron buckler: braced defense until next turn.'
+    },
+    smoke: {
+      id: 'smoke', name: 'Smoke Herb', icon: '◌', ap: 2, minRange: 0, maxRange: 2,
+      type: 'buff', desc: 'Shroud self or nearby ally in herbs (+30% evasion).'
+    },
+    rescue: {
+      id: 'rescue', name: 'Send Safe', icon: '⚐', ap: 1, minRange: 1, maxRange: 1,
+      type: 'rescue', diagonal: true,
+      desc: 'Alert an adjacent cowering villager to sprint toward the gate wall.'
+    },
+    stabilize: {
+      id: 'stabilize', name: 'Stabilize', icon: '♥', ap: 2, minRange: 1, maxRange: 1,
+      heal: 4, reviveHp: 4, type: 'heal', diagonal: true, reviveOnly: true,
+      desc: 'Wake an adjacent incapacitated villager (4 HP).'
+    }
+  };
+
+  // =========================================================================
+  // 2. AUDIO ENGINE (Procedural Web Audio SFX, zero external files)
+  // =========================================================================
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    }
+    tone(freq, endFreq, dur, type = 'triangle', gain = 0.08, delay = 0) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(gain, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+    noise(dur, gain = 0.06, cutoff = 900, delay = 0) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(cutoff, now);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start(now);
+    }
+    step() { this.noise(0.06, 0.035, 520); }
+    uiClick() { this.tone(520, 380, 0.05, 'sine', 0.04); }
+    turnHorn() { this.tone(220, 293, 0.16, 'triangle', 0.05); this.tone(330, 330, 0.22, 'triangle', 0.045, 0.08); }
+    meleeHit() { this.noise(0.11, 0.12, 650); this.tone(180, 62, 0.14, 'sawtooth', 0.07); }
+    heavyHit() { this.noise(0.18, 0.16, 480); this.tone(140, 40, 0.22, 'sawtooth', 0.1); }
+    miss() { this.noise(0.09, 0.04, 1800); this.tone(320, 190, 0.08, 'sine', 0.03); }
+    bow() { this.tone(420, 130, 0.12, 'triangle', 0.07); this.noise(0.08, 0.04, 2400); }
+    flare() { this.noise(0.28, 0.12, 1600); this.tone(520, 880, 0.18, 'sine', 0.07); }
+    heal() { this.tone(392, 523, 0.18, 'sine', 0.06); this.tone(587, 784, 0.22, 'sine', 0.05, 0.09); }
+    rescue() { this.tone(440, 554, 0.14, 'triangle', 0.07); this.tone(659, 880, 0.2, 'triangle', 0.06, 0.1); }
+    drop() { this.tone(300, 150, 0.12, 'triangle', 0.08); }
+    abduct() { this.tone(190, 88, 0.35, 'sawtooth', 0.08); }
+    victory() {
+      [330, 392, 494, 659].forEach((f, i) => this.tone(f, f, 0.32, 'triangle', 0.07, i * 0.12));
+    }
+    defeat() {
+      [260, 220, 175, 130].forEach((f, i) => this.tone(f, f * 0.96, 0.35, 'sawtooth', 0.05, i * 0.15));
+    }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================================
+  // 3. MAP GENERATION — OAKHAVEN GATE (18 x 14)
+  // =========================================================================
+  function createVillageMap() {
+    const grid = Array.from({ length: MAP_H }, () => Array(MAP_W).fill(T.GRASS));
+    const seed = Array.from({ length: MAP_H }, (_, y) =>
+      Array.from({ length: MAP_W }, (_, x) => {
+        const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        return n - Math.floor(n);
+      })
+    );
+
+    // Safe courtyard behind village wall (rows 0..1)
+    for (let y = 0; y <= 1; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        grid[y][x] = T.SAFE;
+      }
+    }
+    // Stone curtain wall on row 2 with central Gatehouse (7..10) & West Postern (2..3)
+    for (let x = 0; x < MAP_W; x++) grid[2][x] = T.WALL;
+    for (let x = 7; x <= 10; x++) {
+      grid[2][x] = T.GATE_FLOOR;
+      grid[1][x] = T.GATE_FLOOR;
+    }
+    grid[2][2] = T.GATE_FLOOR;
+    grid[2][3] = T.GATE_FLOOR;
+
+    // Main dirt road from gate down into miasma frontier
+    for (let y = 2; y < MAP_H; y++) {
+      grid[y][8] = T.ROAD;
+      grid[y][9] = T.ROAD;
+    }
+    // Cross lane through village yard
+    for (let x = 2; x <= 15; x++) grid[6][x] = T.ROAD;
+    grid[3][2] = T.ROAD; grid[4][2] = T.ROAD; grid[5][2] = T.ROAD;
+    grid[3][3] = T.ROAD;
+
+    // Cottages (2×2 blocks & 2×1 barn)
+    const setRect = (x0, y0, w, h, tile) => {
+      for (let y = y0; y < y0 + h; y++) {
+        for (let x = x0; x < x0 + w; x++) {
+          if (y >= 0 && y < MAP_H && x >= 0 && x < MAP_W) grid[y][x] = tile;
+        }
+      }
+    };
+    setRect(4, 4, 2, 2, T.COTTAGE);   // West thatched cottage
+    setRect(12, 3, 2, 2, T.COTTAGE);  // East miller house
+    setRect(14, 7, 2, 2, T.COTTAGE);  // South-east barn
+    setRect(1, 7, 2, 1, T.FENCE);     // Garden fence
+
+    // Courtyard & tactical cover
+    grid[4][7] = T.WELL;
+    grid[5][10] = T.CRATE;
+    grid[5][11] = T.CRATE;
+    grid[3][6] = T.HAY;
+    grid[3][14] = T.HAY;
+    grid[7][6] = T.FENCE;
+    grid[7][7] = T.FENCE;
+    grid[7][10] = T.CRATE;
+    grid[7][11] = T.FENCE;
+    grid[8][4] = T.HAY;
+    grid[8][5] = T.CRATE;
+    grid[9][12] = T.RUIN;
+    grid[9][13] = T.RUIN;
+    grid[10][6] = T.RUIN;
+    grid[10][7] = T.RUIN;
+    grid[9][10] = T.HAY;
+
+    // Trees / orchard framing flanks
+    [[0,3],[0,4],[1,5],[0,9],[1,10],[16,3],[17,4],[16,6],[17,8],[16,10],[3,9],[13,10]].forEach(([x, y]) => {
+      grid[y][x] = T.TREE;
+    });
+
+    // Creeping Miasma zone along southern frontier & corners
+    for (let x = 0; x < MAP_W; x++) {
+      grid[MAP_H - 1][x] = T.ESCAPE;
+      if (x <= 1 || x >= MAP_W - 2 || (x >= 7 && x <= 10)) {
+        grid[MAP_H - 2][x] = T.MIASMA;
+      } else if (seed[MAP_H - 2][x] > 0.35) {
+        grid[MAP_H - 2][x] = T.MIASMA;
+      }
+      if ((x <= 2 || x >= MAP_W - 3) && grid[MAP_H - 3][x] === T.GRASS) {
+        grid[MAP_H - 3][x] = T.MIASMA;
+      }
+    }
+    // Keep road look subtly corrupted at bottom escape
+    grid[MAP_H - 1][8] = T.ESCAPE;
+    grid[MAP_H - 1][9] = T.ESCAPE;
+
+    return { grid, seed };
+  }
+
+  // Lantern positions for atmospheric lighting
+  const LANTERNS = [
+    { x: 6.6, y: 2.3 }, { x: 11.4, y: 2.3 },
+    { x: 1.7, y: 2.3 }, { x: 4.1, y: 2.3 },
+    { x: 7.0, y: 4.2 }, { x: 11.8, y: 5.5 }
+  ];
+
+  // =========================================================================
+  // 4. GAME STATE & ENTITY FACTORIES
+  // =========================================================================
+  let mapData = createVillageMap();
+  let viewMode = 'iso'; // 'iso' | '2d'
+  let raidSize = 7;
+
+  // Permanent playthrough state (difficulty locks once Start Playthrough is clicked)
+  let playthrough = createFreshPlaythrough('normal');
+  let selectedMusterId = 'bram';
+
+  function createFreshPlaythrough(diffId) {
+    const d = DIFFICULTIES[diffId] ? diffId : 'normal';
+    const levels = {};
+    VILLAGER_POOL.forEach(v => { levels[v.id] = 1; });
+    return {
+      difficulty: d,
+      locked: false,
+      activeIds: [],        // 1..4 villager IDs activated as playable defenders
+      loadouts: {},         // villagerId -> { weaponId, itemId }
+      levels,               // villagerId -> level (persisted across remuster)
+      raidNumber: 1
+    };
+  }
+
+  function getDiff() {
+    return DIFFICULTIES[playthrough.difficulty] || DIFFICULTIES.normal;
+  }
+
+  function getLoadout(vid) {
+    if (!playthrough.loadouts[vid]) {
+      playthrough.loadouts[vid] = { weaponId: 'none', itemId: 'none' };
+    }
+    return playthrough.loadouts[vid];
+  }
+
+  function calcSpentPoints() {
+    let total = 0;
+    for (const vid of playthrough.activeIds) {
+      total += ACTIVATE_COST;
+      const lo = getLoadout(vid);
+      total += (WEAPONS[lo.weaponId]?.cost || 0) + (ITEMS[lo.itemId]?.cost || 0);
+    }
+    return total;
+  }
+
+  function remainingPoints() {
+    return getDiff().points - calcSpentPoints();
+  }
+
+  function buildUnitSkills(lo) {
+    const w = WEAPONS[lo.weaponId] || WEAPONS.none;
+    const it = ITEMS[lo.itemId] || ITEMS.none;
+    const list = [...w.skills, ...it.skills, 'rescue'];
+    if (!it.canRevive) list.push('stabilize');
+    return [...new Set(list)];
+  }
+
+  function autoKitSquad() {
+    playthrough.activeIds = [];
+    playthrough.loadouts = {};
+    const budget = getDiff().points;
+    let left = budget;
+    // Default balanced kit tries 4 villagers with weapon + item (hits exact 80 pts on Normal!)
+    const pref = [
+      { id: 'bram',  w: 'pitchfork', i: 'poultice' },
+      { id: 'lyra',  w: 'shortbow',  i: 'flare'    },
+      { id: 'torin', w: 'hatchet',   i: 'smoke'    },
+      { id: 'maren', w: 'staff',     i: 'poultice' }
+    ];
+    // Pass 1: activate up to 4 villagers if budget allows leaving room for gear
+    const canFit4Full = budget >= 4 * (ACTIVATE_COST + 6 + 3);
+    const targetCount = canFit4Full ? 4 : Math.min(4, Math.floor(budget / (ACTIVATE_COST + 6)));
+    for (let k = 0; k < targetCount; k++) {
+      const p = pref[k];
+      if (left >= ACTIVATE_COST) {
+        playthrough.activeIds.push(p.id);
+        playthrough.loadouts[p.id] = { weaponId: 'none', itemId: 'none' };
+        left -= ACTIVATE_COST;
+      }
+    }
+    // Pass 2: equip preferred weapons
+    for (const p of pref) {
+      if (!playthrough.activeIds.includes(p.id)) continue;
+      const wc = WEAPONS[p.w].cost;
+      if (left >= wc) {
+        playthrough.loadouts[p.id].weaponId = p.w;
+        left -= wc;
+      }
+    }
+    // Pass 3: equip preferred items
+    for (const p of pref) {
+      if (!playthrough.activeIds.includes(p.id)) continue;
+      const ic = ITEMS[p.i].cost;
+      if (left >= ic) {
+        playthrough.loadouts[p.id].itemId = p.i;
+        left -= ic;
+      }
+    }
+    // Pass 4 (Easy surplus): upgrade first two weapons & add buckler/lantern if affordable
+    if (left >= 3 && playthrough.activeIds.includes('bram')) {
+      playthrough.loadouts.bram.weaponId = 'spear'; left -= 3;
+    }
+    if (left >= 3 && playthrough.activeIds.includes('lyra')) {
+      playthrough.loadouts.lyra.weaponId = 'longbow'; left -= 3;
+    }
+    if (left >= 2 && playthrough.activeIds.includes('torin') && playthrough.loadouts.torin.itemId === 'smoke') {
+      playthrough.loadouts.torin.itemId = 'buckler'; left -= 1;
+    }
+    if (playthrough.activeIds.length) selectedMusterId = playthrough.activeIds[0];
+    renderMusterScreen();
+  }
+
+  function syncDifficultyBadges() {
+    const d = getDiff();
+    const text = playthrough.locked ? `🔒 ${d.label.toUpperCase()}` : d.label.toUpperCase();
+    ['obj-diff', 'muster-diff-badge', 'help-diff-badge', 'res-diff-badge'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.className = `diff-badge ${d.id}`;
+    });
+  }
+
+  const cam = {
+    x: 0, y: 0, zoom: 1,
+    targetZoom: 1,
+    dragActive: false, dragMoved: false,
+    dragStartX: 0, dragStartY: 0,
+    camStartX: 0, camStartY: 0,
+    pinchDist: 0, pinchZoom: 1
+  };
+
+  let state = {
+    phase: 'title', // 'title' | 'muster' | 'playing' | 'busy' | 'ended'
+    units: [],
+    activeUnitId: null,
+    selectedSkillId: 'move',
+    hoverTile: null,
+    pendingTarget: null, // For mobile two-tap confirmation or preview card
+    reachable: new Map(), // "x,y" -> { cost, path }
+    validTargets: new Set(), // "x,y"
+    turnCount: 0,
+    nextId: 1,
+    abductedList: [],
+    savedNpcList: [],
+    log: 'Defend Oakhaven Gate from the miasma raiders.',
+    shake: 0,
+    outcome: null // 'victory' | 'defeat'
+  };
+
+  // Visual FX arrays
+  let floats = [];       // Floating damage/status popups
+  let projectiles = [];  // Arrows / sling stones / flares
+  let particles = [];    // Ambient miasma + hit sparks + smoke
+  let animTweens = [];   // Unit movement / lunge animations
+  let ambientTime = 0;
+
+  function makeUnit(def) {
+    return {
+      id: state.nextId++,
+      rosterId: def.rosterId || null,
+      name: def.name,
+      role: def.role,
+      team: def.team, // 'player' | 'goblin' | 'npc'
+      archetype: def.archetype,
+      weaponId: def.weaponId || 'none',
+      itemId: def.itemId || 'none',
+      color: def.color,
+      accent: def.accent,
+      glyph: def.glyph,
+      x: def.x, y: def.y,
+      renderX: def.x, renderY: def.y,
+      facing: def.facing ?? 1, // 1 down, -1 up
+      hp: def.hp, maxHp: def.hp,
+      ap: MAX_AP, maxAp: MAX_AP,
+      apSpentThisTurn: 0,
+      speed: def.speed ?? 1.0,
+      ct: def.ct ?? Math.floor(Math.random() * 14),
+      skills: def.skills ? [...def.skills] : [],
+      level: def.level ?? 1,
+      xp: 0,
+      status: 'active', // 'active' | 'cowering' | 'fleeing' | 'incapacitated' | 'carried' | 'saved' | 'abducted' | 'dead'
+      carryingId: null,
+      carriedById: null,
+      braced: false,
+      evadeBonus: 0,
+      flash: 0,
+      atkRange: def.atkRange ?? 1,
+      dmg: def.dmg ?? [3, 5],
+      acc: def.acc ?? 78,
+      moveBudget: def.moveBudget ?? 5,
+      inMiasmaWarn: false
+    };
+  }
+
+  function resetBattle(usePreviewSquad = false) {
+    const d = getDiff();
+    raidSize = d.goblins;
+    mapData = createVillageMap();
+    floats = [];
+    projectiles = [];
+    animTweens = [];
+    state.units = [];
+    state.activeUnitId = null;
+    state.selectedSkillId = 'move';
+    state.hoverTile = null;
+    state.pendingTarget = null;
+    state.reachable = new Map();
+    state.validTargets = new Set();
+    state.turnCount = 0;
+    state.nextId = 1;
+    state.abductedList = [];
+    state.savedNpcList = [];
+    state.outcome = null;
+    state.shake = 0;
+
+    // Determine which villagers are playable defenders vs cowering NPCs
+    const activeIds = (usePreviewSquad || playthrough.activeIds.length === 0)
+      ? ['bram', 'lyra', 'torin', 'maren']
+      : playthrough.activeIds.slice(0, MAX_SQUAD);
+
+    const playerSpawns = [
+      { x: 7, y: 5 }, { x: 10, y: 4 }, { x: 8, y: 6 }, { x: 9, y: 4 }
+    ];
+    const npcSpawns = [
+      { x: 3, y: 8 }, { x: 11, y: 6 }, { x: 6, y: 8 }, { x: 12, y: 8 },
+      { x: 5, y: 7 }, { x: 10, y: 7 }, { x: 4, y: 9 }
+    ];
+
+    // Spawn active playable defenders (classless — skills purely from equipped gear!)
+    activeIds.forEach((vid, idx) => {
+      const v = VILLAGER_POOL.find(x => x.id === vid);
+      if (!v) return;
+      const lo = usePreviewSquad
+        ? { weaponId: ['pitchfork','shortbow','hatchet','staff'][idx] || 'none', itemId: 'poultice' }
+        : getLoadout(vid);
+      const w = WEAPONS[lo.weaponId] || WEAPONS.none;
+      const lvl = playthrough.levels[vid] || 1;
+      const sp = playerSpawns[idx] || { x: 7 + idx, y: 5 };
+      const bonusHp = (lvl - 1) * 2;
+      state.units.push(makeUnit({
+        rosterId: v.id,
+        name: v.name,
+        role: w.name,
+        team: 'player',
+        archetype: v.look,
+        weaponId: lo.weaponId,
+        itemId: lo.itemId,
+        glyph: v.glyph,
+        color: v.color,
+        accent: v.accent,
+        x: sp.x, y: sp.y,
+        hp: v.hp + bonusHp,
+        speed: v.speed,
+        level: lvl,
+        ct: 6 + idx * 4,
+        skills: buildUnitSkills(lo)
+      }));
+    });
+
+    // Spawn all non-activated villagers as cowering NPCs on the village map
+    const remainingVillagers = VILLAGER_POOL.filter(v => !activeIds.includes(v.id));
+    remainingVillagers.forEach((v, idx) => {
+      const sp = npcSpawns[idx % npcSpawns.length];
+      const u = makeUnit({
+        rosterId: v.id,
+        name: v.name, role: 'Villager', team: 'npc', archetype: v.look,
+        glyph: v.glyph, color: v.color, accent: '#7bc49a',
+        x: sp.x, y: sp.y, hp: 6, speed: 1.15, ct: 28 + idx * 4, moveBudget: 5
+      });
+      u.status = 'cowering';
+      state.units.push(u);
+    });
+
+    // Variable goblin raiders along the southern miasma line
+    const goblinPool = [
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 8, y: 11, hp: 8, dmg: [3, 4], acc: 72, speed: 1.06, moveBudget: 6, atkRange: 1, ct: 20 },
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 11, y: 11, hp: 8, dmg: [3, 4], acc: 72, speed: 1.04, moveBudget: 6, atkRange: 1, ct: 24 },
+      { name: 'Slinger',  role: 'Goblin', archetype: 'slinger',  x: 14, y: 11, hp: 7, dmg: [2, 4], acc: 68, speed: 0.98, moveBudget: 5, atkRange: 4, ct: 29 },
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 5, y: 11, hp: 8, dmg: [3, 4], acc: 72, speed: 1.08, moveBudget: 6, atkRange: 1, ct: 22 },
+      { name: 'Brute',    role: 'Goblin', archetype: 'brute',    x: 9, y: 12, hp: 13, dmg: [4, 6], acc: 76, speed: 0.88, moveBudget: 5, atkRange: 1, ct: 34 },
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 3, y: 12, hp: 8, dmg: [3, 4], acc: 72, speed: 1.05, moveBudget: 6, atkRange: 1, ct: 26 },
+      { name: 'Slinger',  role: 'Goblin', archetype: 'slinger',  x: 6, y: 12, hp: 7, dmg: [2, 4], acc: 68, speed: 0.97, moveBudget: 5, atkRange: 4, ct: 32 },
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 15, y: 12, hp: 8, dmg: [3, 4], acc: 74, speed: 1.06, moveBudget: 6, atkRange: 1, ct: 27 },
+      { name: 'Brute',    role: 'Goblin', archetype: 'brute',    x: 12, y: 12, hp: 13, dmg: [4, 6], acc: 76, speed: 0.88, moveBudget: 5, atkRange: 1, ct: 36 },
+      { name: 'Snatcher', role: 'Goblin', archetype: 'snatcher', x: 2, y: 11, hp: 8, dmg: [3, 4], acc: 72, speed: 1.07, moveBudget: 6, atkRange: 1, ct: 25 }
+    ];
+    for (let i = 0; i < Math.min(raidSize, goblinPool.length); i++) {
+      const g = goblinPool[i];
+      const u = makeUnit({
+        ...g,
+        name: `${g.name} ${i + 1}`,
+        team: 'goblin',
+        glyph: g.archetype === 'brute' ? 'B' : g.archetype === 'slinger' ? 'S' : 'G',
+        color: g.archetype === 'brute' ? '#58633e' : g.archetype === 'slinger' ? '#566858' : '#4a6443',
+        accent: '#c84b44'
+      });
+      state.units.push(u);
+    }
+
+    initAmbientParticles();
+    fitCamera();
+    syncDifficultyBadges();
+    const npcCount = remainingVillagers.length;
+    setLog(`${d.label}: ${raidSize} goblins emerge! Protect ${npcCount} cowering villagers.`);
+    updateObjectiveChip();
+    updateTimeline();
+  }
+
+  function initAmbientParticles() {
+    particles = [];
+    for (let i = 0; i < 42; i++) {
+      particles.push({
+        kind: 'miasma',
+        x: Math.random() * MAP_W,
+        y: MAP_H - 2.6 + Math.random() * 2.8,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: -0.06 - Math.random() * 0.14,
+        r: 18 + Math.random() * 26,
+        alpha: 0.10 + Math.random() * 0.14,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    // Cottage chimney smoke
+    for (let i = 0; i < 12; i++) {
+      particles.push({
+        kind: 'smoke',
+        originX: i % 2 === 0 ? 4.8 : 12.8,
+        originY: i % 2 === 0 ? 4.3 : 3.4,
+        x: i % 2 === 0 ? 4.8 : 12.8,
+        y: i % 2 === 0 ? 4.3 : 3.4,
+        life: Math.random(),
+        r: 5 + Math.random() * 7
+      });
+    }
+  }
+
+  // =========================================================================
+  // 5. TIMELINE DELAY MATH (Othercide-inspired)
+  // =========================================================================
+  function calcTurnDelay(unit, apSpent) {
+    // Spending 0..4 AP keeps recovery snappy; crossing into 5..8 triggers Burst penalty!
+    const base = 40;
+    const perAp = apSpent <= BURST_THRESHOLD ? 9 : 11;
+    const burstPenalty = apSpent > BURST_THRESHOLD ? 30 : 0;
+    const raw = base + apSpent * perAp + burstPenalty;
+    return Math.max(28, Math.round(raw / (unit.speed || 1)));
+  }
+
+  function getUnitById(id) {
+    return state.units.find(u => u.id === id) || null;
+  }
+
+  function getUnitAt(x, y, includeIncap = false) {
+    return state.units.find(u => {
+      if (u.x !== x || u.y !== y) return false;
+      if (u.status === 'dead' || u.status === 'saved' || u.status === 'abducted' || u.status === 'carried') return false;
+      if (!includeIncap && u.status === 'incapacitated') return false;
+      return true;
+    }) || null;
+  }
+
+  function getIncapAt(x, y) {
+    return state.units.find(u => u.x === x && u.y === y && u.status === 'incapacitated') || null;
+  }
+
+  function isTileWalkable(x, y, mover = null) {
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false;
+    const t = mapData.grid[y][x];
+    if (BLOCKS_MOVE.has(t)) return false;
+    const occ = getUnitAt(x, y, false);
+    if (!occ || occ === mover) return true;
+    // Units may pass through allies (same team) or npc villagers, never enemies
+    if (mover && (occ.team === mover.team || (mover.team === 'player' && occ.team === 'npc') || (mover.team === 'npc' && occ.team === 'player'))) {
+      return true;
+    }
+    return false;
+  }
+
+  function canStopOn(x, y, mover = null) {
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false;
+    if (BLOCKS_MOVE.has(mapData.grid[y][x])) return false;
+    const occ = getUnitAt(x, y, false);
+    if (occ && occ !== mover) return false;
+    // Players/NPCs avoid stopping on top of an incapacitated body so they stay clearly clickable
+    const incap = getIncapAt(x, y);
+    if (incap && mover && mover.team !== 'goblin') return false;
+    return true;
+  }
+
+  function computeReachable(unit, maxSteps) {
+    const res = new Map();
+    if (!unit || maxSteps <= 0) return res;
+    const key = (x, y) => `${x},${y}`;
+    const q = [{ x: unit.x, y: unit.y, cost: 0, path: [{ x: unit.x, y: unit.y }] }];
+    const best = new Map([[key(unit.x, unit.y), 0]]);
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+
+    while (q.length) {
+      const cur = q.shift();
+      if (cur.cost >= maxSteps) continue;
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        if (!isTileWalkable(nx, ny, unit)) continue;
+        const nc = cur.cost + 1;
+        const k = key(nx, ny);
+        if (best.has(k) && best.get(k) <= nc) continue;
+        best.set(k, nc);
+        const np = cur.path.concat([{ x: nx, y: ny }]);
+        if (canStopOn(nx, ny, unit)) {
+          res.set(k, { cost: nc, path: np, x: nx, y: ny });
+        }
+        q.push({ x: nx, y: ny, cost: nc, path: np });
+      }
+    }
+    return res;
+  }
+
+  // BFS ignoring maxSteps to find best step toward a set of target tiles
+  function findPathTo(unit, isGoal) {
+    const key = (x, y) => `${x},${y}`;
+    const q = [{ x: unit.x, y: unit.y, path: [{ x: unit.x, y: unit.y }] }];
+    const seen = new Set([key(unit.x, unit.y)]);
+    const dirs = [[0,-1],[1,0],[-1,0],[0,1]];
+    while (q.length) {
+      const cur = q.shift();
+      if (isGoal(cur.x, cur.y)) return cur.path;
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        const k = key(nx, ny);
+        if (seen.has(k) || !isTileWalkable(nx, ny, unit)) continue;
+        // Allow stopping on goal even if occupied check differs
+        seen.add(k);
+        q.push({ x: nx, y: ny, path: cur.path.concat([{ x: nx, y: ny }]) });
+      }
+    }
+    return null;
+  }
+
+  // =========================================================================
+  // 6. LINE OF SIGHT, COVER & COMBAT PREVIEW
+  // =========================================================================
+  function distManhattan(x1, y1, x2, y2) {
+    return Math.abs(x1 - x2) + Math.abs(y1 - y2);
+  }
+  function distCheb(x1, y1, x2, y2) {
+    return Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
+  }
+
+  function hasLineOfSight(x0, y0, x1, y1) {
+    // Supercover sample along segment
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 3;
+    if (steps === 0) return true;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const sx = Math.round(x0 + (x1 - x0) * t);
+      const sy = Math.round(y0 + (y1 - y0) * t);
+      if (sx === x0 && sy === y0) continue;
+      if (sx === x1 && sy === y1) continue;
+      if (BLOCKS_LOS.has(mapData.grid[sy]?.[sx])) return false;
+    }
+    return true;
+  }
+
+  function targetHasCoverFrom(attackerX, attackerY, targetX, targetY) {
+    const dx = attackerX - targetX;
+    const dy = attackerY - targetY;
+    const checks = [];
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx !== 0) checks.push([targetX + Math.sign(dx), targetY]);
+      if (dy !== 0) checks.push([targetX, targetY + Math.sign(dy)]);
+    } else {
+      if (dy !== 0) checks.push([targetX, targetY + Math.sign(dy)]);
+      if (dx !== 0) checks.push([targetX + Math.sign(dx), targetY]);
+    }
+    for (const [cx, cy] of checks) {
+      const t = mapData.grid[cy]?.[cx];
+      if (HALF_COVER.has(t) || BLOCKS_LOS.has(t)) return true;
+    }
+    return false;
+  }
+
+  function computeAttackPreview(attacker, skill, tx, ty) {
+    const target = getUnitAt(tx, ty, false);
+    const hasCover = targetHasCoverFrom(attacker.x, attacker.y, tx, ty);
+    let acc = skill.acc;
+    if (attacker.level > 1) acc += (attacker.level - 1) * 4;
+    if (hasCover) acc -= 22;
+    if (target && target.braced) acc -= 15;
+    acc = Math.max(15, Math.min(98, acc));
+    let minD = skill.dmg[0];
+    let maxD = skill.dmg[1];
+    if (hasCover) {
+      minD = Math.max(1, minD - 1);
+      maxD = Math.max(1, maxD - 1);
+    }
+    const tags = [];
+    if (hasCover) tags.push({ cls: 'warn', text: 'Half Cover' });
+    else tags.push({ cls: 'good', text: 'Flanked / Open' });
+    if (target && target.carryingId && (skill.forceDrop || maxD >= target.hp)) {
+      tags.push({ cls: 'good', text: 'Drops Captive' });
+    }
+    if (skill.delayTarget) tags.push({ cls: 'good', text: `+${skill.delayTarget} CT Delay` });
+    if (skill.knockback) tags.push({ cls: 'good', text: 'Push 1 Tile' });
+    if (skill.aoeRadius || skill.aoeAdjacent) tags.push({ cls: 'warn', text: 'Area Hit' });
+    return { acc, minD, maxD, hasCover, tags, target };
+  }
+
+  // =========================================================================
+  // 7. TURN MANAGEMENT & AI
+  // =========================================================================
+  function eligibleTurnUnits() {
+    return state.units.filter(u =>
+      u.status === 'active' || u.status === 'cowering' || u.status === 'fleeing'
+    );
+  }
+
+  function sortTimeline(list) {
+    return [...list].sort((a, b) => {
+      if (a.ct !== b.ct) return a.ct - b.ct;
+      if (b.speed !== a.speed) return b.speed - a.speed;
+      if (a.team !== b.team) return a.team === 'player' ? -1 : b.team === 'player' ? 1 : -1;
+      return a.id - b.id;
+    });
+  }
+
+  function getUpcomingTimeline(previewDelay = null) {
+    const list = eligibleTurnUnits();
+    if (!list.length) return [];
+    const sorted = sortTimeline(list);
+    const active = getUnitById(state.activeUnitId);
+    const items = sorted.slice(0, 10).map(u => ({
+      unit: u,
+      ct: u.ct,
+      isActive: u.id === state.activeUnitId,
+      isGhost: false
+    }));
+    // Insert ghost marker showing where active unit lands after previewDelay
+    if (active && previewDelay !== null) {
+      const ghostCt = active.ct + previewDelay;
+      items.push({ unit: active, ct: ghostCt, isActive: false, isGhost: true });
+      items.sort((a, b) => a.ct - b.ct || (a.isGhost ? 1 : -1));
+    }
+    return items.slice(0, 11);
+  }
+
+  function advanceToNextTurn() {
+    if (checkBattleEnd()) return;
+    const pool = sortTimeline(eligibleTurnUnits());
+    if (!pool.length) return;
+    const next = pool[0];
+    // Normalize CT so values stay small and readable
+    const shift = next.ct;
+    state.units.forEach(u => {
+      if (u.ct >= shift) u.ct -= shift;
+      else u.ct = 0;
+    });
+
+    state.turnCount++;
+    state.activeUnitId = next.id;
+    next.ap = next.maxAp;
+    next.apSpentThisTurn = 0;
+    next.braced = false;
+    next.evadeBonus = 0;
+    state.pendingTarget = null;
+
+    // Apply miasma hazard to humans standing in miasma / escape zone
+    if (next.team !== 'goblin' && (mapData.grid[next.y][next.x] === T.MIASMA || mapData.grid[next.y][next.x] === T.ESCAPE)) {
+      applyDamage(next, 1, 'MIASMA');
+      if (next.status !== 'active' && next.status !== 'fleeing' && next.status !== 'cowering') {
+        setTimeout(() => advanceToNextTurn(), 550);
+        return;
+      }
+    }
+
+    updateTimeline();
+    updateObjectiveChip();
+
+    if (next.team === 'player') {
+      state.phase = 'playing';
+      sfx.turnHorn();
+      showBanner(`${next.name} — ${next.role}`, 'player');
+      selectSkill('move');
+      focusCameraOn(next.x, next.y, 0.45);
+      updateDock();
+    } else if (next.team === 'npc') {
+      state.phase = 'busy';
+      updateDock();
+      runNpcTurn(next);
+    } else {
+      state.phase = 'busy';
+      updateDock();
+      runGoblinTurn(next);
+    }
+  }
+
+  function finishUnitTurn(unit, customDelay = null) {
+    const delay = customDelay !== null ? customDelay : calcTurnDelay(unit, unit.apSpentThisTurn);
+    if (unit.team === 'player' && unit.apSpentThisTurn <= 2) {
+      unit.braced = true;
+    }
+    unit.ct += delay;
+    state.pendingTarget = null;
+    state.reachable.clear();
+    state.validTargets.clear();
+    updateTimeline();
+    updateObjectiveChip();
+    if (checkBattleEnd()) return;
+    setTimeout(() => advanceToNextTurn(), 260);
+  }
+
+  async function runNpcTurn(npc) {
+    if (npc.status === 'cowering') {
+      // Cowering villagers stay put until rescued by a playable character (1 AP)
+      spawnFloat(npc.x, npc.y, 'COWERING', '#d8b775', 11);
+      await wait(420);
+      finishUnitTurn(npc, 95);
+      return;
+    }
+    if (npc.status === 'fleeing') {
+      showBanner(`${npc.name} flees for the gate!`, 'npc');
+      const isSafe = (x, y) => (mapData.grid[y][x] === T.SAFE || mapData.grid[y][x] === T.GATE_FLOOR) && y <= 2;
+      const path = findPathTo(npc, isSafe);
+      if (path && path.length > 1) {
+        let steps = Math.min(npc.moveBudget, path.length - 1);
+        // Find furthest stoppable tile along path
+        while (steps > 0 && !canStopOn(path[steps].x, path[steps].y, npc)) steps--;
+        if (steps > 0) {
+          await animateMove(npc, path.slice(0, steps + 1));
+        }
+      }
+      if (isSafe(npc.x, npc.y)) {
+        npc.status = 'saved';
+        state.savedNpcList.push(npc);
+        sfx.rescue();
+        spawnFloat(npc.x, npc.y, 'SAFE!', '#7bc49a', 15);
+        setLog(`${npc.name} reached the safety of Oakhaven's wall!`);
+      }
+      await wait(320);
+      finishUnitTurn(npc, 82);
+      return;
+    }
+    finishUnitTurn(npc, 100);
+  }
+
+  async function runGoblinTurn(gob) {
+    showBanner(`${gob.name}`, 'enemy');
+    focusCameraOn(gob.x, gob.y, 0.35);
+    await wait(360);
+
+    // 1. If carrying a villager, bolt straight toward the southern Escape Zone!
+    if (gob.carryingId) {
+      const carrySpeed = Math.max(3, gob.moveBudget - 2);
+      const isEsc = (x, y) => mapData.grid[y][x] === T.ESCAPE;
+      const path = findPathTo(gob, isEsc);
+      if (path && path.length > 1) {
+        let steps = Math.min(carrySpeed, path.length - 1);
+        while (steps > 0 && !canStopOn(path[steps].x, path[steps].y, gob)) steps--;
+        if (steps > 0) await animateMove(gob, path.slice(0, steps + 1));
+      }
+      if (mapData.grid[gob.y][gob.x] === T.ESCAPE) {
+        const captive = getUnitById(gob.carryingId);
+        if (captive) {
+          captive.status = 'abducted';
+          captive.carriedById = null;
+          state.abductedList.push(captive);
+          setLog(`${gob.name} dragged ${captive.name} into the miasma!`);
+          spawnFloat(gob.x, gob.y, 'ABDUCTED!', '#e3655d', 15);
+        }
+        gob.carryingId = null;
+        gob.status = 'dead';
+        sfx.abduct();
+        await wait(550);
+      }
+      finishUnitTurn(gob, 96);
+      return;
+    }
+
+    // 2. Look for any free incapacitated villager to grab!
+    const incaps = state.units.filter(u => u.status === 'incapacitated');
+    if (incaps.length) {
+      incaps.sort((a, b) => distManhattan(gob.x, gob.y, a.x, a.y) - distManhattan(gob.x, gob.y, b.x, b.y));
+      const prey = incaps[0];
+      const path = findPathTo(gob, (x, y) => distManhattan(x, y, prey.x, prey.y) <= 1 && (canStopOn(x, y, gob) || (x === gob.x && y === gob.y)));
+      if (path && path.length > 1) {
+        let steps = Math.min(gob.moveBudget, path.length - 1);
+        while (steps > 0 && !canStopOn(path[steps].x, path[steps].y, gob)) steps--;
+        if (steps > 0) await animateMove(gob, path.slice(0, steps + 1));
+      }
+      if (distManhattan(gob.x, gob.y, prey.x, prey.y) <= 1 && prey.status === 'incapacitated') {
+        gob.carryingId = prey.id;
+        prey.status = 'carried';
+        prey.carriedById = gob.id;
+        prey.x = gob.x; prey.y = gob.y;
+        prey.renderX = gob.x; prey.renderY = gob.y;
+        sfx.drop();
+        spawnFloat(gob.x, gob.y, 'GRABBED!', '#e3655d', 14);
+        setLog(`${gob.name} hoisted ${prey.name} and aims for the miasma!`);
+        await wait(480);
+        finishUnitTurn(gob, 102);
+        return;
+      }
+      await wait(240);
+      finishUnitTurn(gob, 92);
+      return;
+    }
+
+    // 3. Pick a target: snatchers prefer cowering/fleeing NPC villagers; brutes target closest player
+    const targets = state.units.filter(u =>
+      (u.team === 'npc' && (u.status === 'cowering' || u.status === 'fleeing')) ||
+      (u.team === 'player' && u.status === 'active')
+    );
+    if (!targets.length) {
+      // No targets left -> escape to miasma
+      const path = findPathTo(gob, (x, y) => mapData.grid[y][x] === T.ESCAPE);
+      if (path && path.length > 1) {
+        let steps = Math.min(gob.moveBudget, path.length - 1);
+        while (steps > 0 && !canStopOn(path[steps].x, path[steps].y, gob)) steps--;
+        if (steps > 0) await animateMove(gob, path.slice(0, steps + 1));
+      }
+      if (mapData.grid[gob.y][gob.x] === T.ESCAPE) {
+        gob.status = 'dead';
+        setLog(`${gob.name} retreated into the miasma.`);
+      }
+      finishUnitTurn(gob, 85);
+      return;
+    }
+
+    targets.sort((a, b) => {
+      const da = distManhattan(gob.x, gob.y, a.x, a.y);
+      const db = distManhattan(gob.x, gob.y, b.x, b.y);
+      const biasA = (gob.archetype === 'snatcher' && a.team === 'npc') ? -3 : 0;
+      const biasB = (gob.archetype === 'snatcher' && b.team === 'npc') ? -3 : 0;
+      return (da + biasA) - (db + biasB);
+    });
+    const tgt = targets[0];
+
+    // If slinger is already in range with LOS, shoot!
+    const distNow = distManhattan(gob.x, gob.y, tgt.x, tgt.y);
+    if (distNow <= gob.atkRange && (gob.atkRange === 1 || hasLineOfSight(gob.x, gob.y, tgt.x, tgt.y))) {
+      await executeGoblinAttack(gob, tgt);
+      finishUnitTurn(gob, 96);
+      return;
+    }
+
+    // Move toward target
+    const reachGoal = gob.atkRange > 1
+      ? (x, y) => distManhattan(x, y, tgt.x, tgt.y) <= gob.atkRange && distManhattan(x, y, tgt.x, tgt.y) >= 2 && hasLineOfSight(x, y, tgt.x, tgt.y)
+      : (x, y) => distManhattan(x, y, tgt.x, tgt.y) === 1;
+    const path = findPathTo(gob, reachGoal) || findPathTo(gob, (x, y) => distManhattan(x, y, tgt.x, tgt.y) <= 2);
+    if (path && path.length > 1) {
+      let steps = Math.min(gob.moveBudget, path.length - 1);
+      while (steps > 0 && !canStopOn(path[steps].x, path[steps].y, gob)) steps--;
+      if (steps > 0) await animateMove(gob, path.slice(0, steps + 1));
+    }
+
+    // Attack if now in range
+    const newDist = distManhattan(gob.x, gob.y, tgt.x, tgt.y);
+    if (newDist <= gob.atkRange && (gob.atkRange === 1 || hasLineOfSight(gob.x, gob.y, tgt.x, tgt.y))) {
+      await executeGoblinAttack(gob, tgt);
+    } else {
+      // Opportunistic attack on any adjacent player/npc
+      const adj = targets.find(u => distManhattan(gob.x, gob.y, u.x, u.y) <= gob.atkRange && hasLineOfSight(gob.x, gob.y, u.x, u.y));
+      if (adj) await executeGoblinAttack(gob, adj);
+    }
+    finishUnitTurn(gob, 96);
+  }
+
+  async function executeGoblinAttack(gob, tgt) {
+    const cover = targetHasCoverFrom(gob.x, gob.y, tgt.x, tgt.y);
+    let acc = gob.acc - (cover ? 20 : 0) - (tgt.braced ? 16 : 0) - (tgt.evadeBonus || 0);
+    acc = Math.max(20, Math.min(92, acc));
+    if (gob.atkRange > 1) {
+      sfx.bow();
+      await launchProjectile(gob.x, gob.y, tgt.x, tgt.y, 'sling');
+    } else {
+      await animateLunge(gob, tgt.x, tgt.y);
+    }
+    const roll = Math.random() * 100;
+    if (roll > acc) {
+      sfx.miss();
+      spawnFloat(tgt.x, tgt.y, 'MISS', '#c8c2b4', 13);
+      setLog(`${gob.name} missed ${tgt.name}.`);
+    } else {
+      let dmg = randInt(gob.dmg[0], gob.dmg[1]);
+      if (cover) dmg = Math.max(1, dmg - 1);
+      sfx.meleeHit();
+      applyDamage(tgt, dmg, `${gob.name}`);
+      state.shake = Math.max(state.shake, 4);
+    }
+    await wait(340);
+  }
+
+  // =========================================================================
+  // 8. ACTIONS, DAMAGE, DROPS & WIN/LOSS
+  // =========================================================================
+  function applyDamage(target, dmg, sourceLabel = '') {
+    target.hp = Math.max(0, target.hp - dmg);
+    target.flash = 1.0;
+    spawnSparks(target.x, target.y, target.team === 'goblin' ? '#8ab36c' : '#d65c55', 8);
+    spawnFloat(target.x, target.y, `-${dmg}`, '#ff786e', 16);
+
+    if (target.hp <= 0) {
+      if (target.team === 'goblin') {
+        target.status = 'dead';
+        if (target.carryingId) releaseCaptive(target, 'Freed!');
+        setLog(`${target.name} slain!`);
+      } else {
+        // Players and NPCs become INCAPACITATED so goblins can grab them!
+        target.status = 'incapacitated';
+        target.ap = 0;
+        spawnFloat(target.x, target.y, 'DOWN!', '#f2be63', 15);
+        setLog(`${target.name} was incapacitated! Keep goblins from carrying them off!`);
+      }
+    } else if (sourceLabel && sourceLabel !== 'MIASMA') {
+      setLog(`${sourceLabel} hit ${target.name} for ${dmg}.`);
+    }
+    updateObjectiveChip();
+  }
+
+  function releaseCaptive(carrier, reason = 'DROPPED!') {
+    const cap = getUnitById(carrier.carryingId);
+    if (!cap) return;
+    carrier.carryingId = null;
+    cap.carriedById = null;
+    // Place on carrier tile if dead, else nearest walkable adjacent tile
+    let sx = carrier.x, sy = carrier.y;
+    if (carrier.status === 'active') {
+      const dirs = [[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+      for (const [dx, dy] of dirs) {
+        const nx = carrier.x + dx, ny = carrier.y + dy;
+        if (nx >= 0 && ny >= 0 && nx < MAP_W && ny < MAP_H && !BLOCKS_MOVE.has(mapData.grid[ny][nx]) && !getUnitAt(nx, ny, true)) {
+          sx = nx; sy = ny; break;
+        }
+      }
+    }
+    cap.x = sx; cap.y = sy;
+    cap.renderX = sx; cap.renderY = sy;
+    cap.status = 'incapacitated';
+    sfx.drop();
+    spawnFloat(sx, sy, reason, '#7bc49a', 15);
+    setLog(`${carrier.name} dropped ${cap.name}!`);
+  }
+
+  function tryKnockback(target, fromX, fromY) {
+    const dx = Math.sign(target.x - fromX);
+    const dy = Math.sign(target.y - fromY);
+    const nx = target.x + dx;
+    const ny = target.y + dy;
+    const blocked = nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H || BLOCKS_MOVE.has(mapData.grid[ny][nx]) || !!getUnitAt(nx, ny, false);
+    if (blocked) {
+      applyDamage(target, 2, 'Wall Slam');
+      spawnFloat(target.x, target.y, 'SLAM +2', '#f2be63', 13);
+      return;
+    }
+    target.x = nx; target.y = ny;
+    target.renderX = nx; target.renderY = ny;
+    if (target.carryingId) {
+      const cap = getUnitById(target.carryingId);
+      if (cap) { cap.x = nx; cap.y = ny; cap.renderX = nx; cap.renderY = ny; }
+    }
+  }
+
+  function selectSkill(skillId) {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    state.selectedSkillId = skillId;
+    state.pendingTarget = null;
+    hidePreviewCard();
+    state.reachable.clear();
+    state.validTargets.clear();
+
+    if (skillId === 'move') {
+      state.reachable = computeReachable(active, active.ap);
+    } else {
+      const sk = SKILLS[skillId];
+      if (!sk || active.ap < sk.ap) {
+        updateDock();
+        return;
+      }
+      if (sk.type === 'attack') {
+        for (const u of state.units) {
+          if (u.team !== 'goblin' || u.status !== 'active') continue;
+          const d = distManhattan(active.x, active.y, u.x, u.y);
+          if (d >= sk.minRange && d <= sk.maxRange && (!sk.requiresLos || hasLineOfSight(active.x, active.y, u.x, u.y))) {
+            state.validTargets.add(`${u.x},${u.y}`);
+          }
+        }
+        // Allow flare to target ground tiles near goblins too
+        if (sk.aoeRadius) {
+          for (let y = 0; y < MAP_H; y++) {
+            for (let x = 0; x < MAP_W; x++) {
+              const d = distManhattan(active.x, active.y, x, y);
+              if (d >= sk.minRange && d <= sk.maxRange && !BLOCKS_MOVE.has(mapData.grid[y][x]) && hasLineOfSight(active.x, active.y, x, y)) {
+                state.validTargets.add(`${x},${y}`);
+              }
+            }
+          }
+        }
+      } else if (sk.type === 'rescue') {
+        for (const u of state.units) {
+          if (u.team === 'npc' && u.status === 'cowering' && distCheb(active.x, active.y, u.x, u.y) === 1) {
+            state.validTargets.add(`${u.x},${u.y}`);
+          }
+        }
+      } else if (sk.type === 'heal') {
+        for (const u of state.units) {
+          if (u.team === 'goblin' || u.status === 'dead' || u.status === 'saved' || u.status === 'abducted' || u.status === 'carried') continue;
+          const d = sk.diagonal ? distCheb(active.x, active.y, u.x, u.y) : distManhattan(active.x, active.y, u.x, u.y);
+          if (d <= sk.maxRange && d >= (sk.minRange || 0)) {
+            if (sk.reviveOnly && u.status !== 'incapacitated') continue;
+            if (!sk.reviveOnly && u.status !== 'incapacitated' && u.hp >= u.maxHp) continue;
+            state.validTargets.add(`${u.x},${u.y}`);
+          }
+        }
+      } else if (sk.type === 'buff') {
+        for (const u of state.units) {
+          if (u.team === 'goblin' || u.status === 'dead' || u.status === 'saved' || u.status === 'abducted' || u.status === 'carried' || u.status === 'incapacitated') continue;
+          if (sk.selfOnly && u.id !== active.id) continue;
+          const d = distManhattan(active.x, active.y, u.x, u.y);
+          if (d <= sk.maxRange) state.validTargets.add(`${u.x},${u.y}`);
+        }
+      }
+    }
+    canvas.classList.toggle('targeting', skillId !== 'move');
+    updateDock();
+    updateTimeline();
+  }
+
+  async function performMove(unit, destX, destY) {
+    const info = state.reachable.get(`${destX},${destY}`);
+    if (!info || info.cost > unit.ap) return;
+    state.phase = 'busy';
+    hidePreviewCard();
+    state.pendingTarget = null;
+    state.reachable.clear();
+    await animateMove(unit, info.path);
+    unit.ap -= info.cost;
+    unit.apSpentThisTurn += info.cost;
+    if (mapData.grid[unit.y][unit.x] === T.MIASMA || mapData.grid[unit.y][unit.x] === T.ESCAPE) {
+      spawnFloat(unit.x, unit.y, 'MIASMA!', '#679c84', 12);
+    }
+    state.phase = 'playing';
+    // Keep move selected if AP remains, else wait for player to end turn
+    selectSkill('move');
+    // Check if standing next to a cowering NPC to hint the player
+    const nearCow = state.units.find(u => u.team === 'npc' && u.status === 'cowering' && distCheb(unit.x, unit.y, u.x, u.y) === 1);
+    if (nearCow && unit.ap >= 1) {
+      setLog(`Adjacent to ${nearCow.name}! Use "Send Safe" (1 AP) so they flee to the gate.`);
+    }
+    updateDock();
+    updateTimeline();
+  }
+
+  async function performSkill(unit, skillId, tx, ty) {
+    const sk = SKILLS[skillId];
+    if (!sk || unit.ap < sk.ap) return;
+    state.phase = 'busy';
+    hidePreviewCard();
+    state.pendingTarget = null;
+    state.validTargets.clear();
+    unit.ap -= sk.ap;
+    unit.apSpentThisTurn += sk.ap;
+
+    if (sk.type === 'rescue') {
+      const npc = getUnitAt(tx, ty, false);
+      if (npc && npc.team === 'npc' && npc.status === 'cowering') {
+        npc.status = 'fleeing';
+        npc.ct = Math.min(npc.ct, 18); // Alerted villagers react fast!
+        unit.xp += 25;
+        sfx.rescue();
+        spawnFloat(npc.x, npc.y, 'RUN TO GATE!', '#7bc49a', 14);
+        setLog(`${unit.name} rallies ${npc.name} toward Oakhaven's stone wall!`);
+        await wait(380);
+      }
+    } else if (sk.type === 'heal') {
+      const ally = getUnitAt(tx, ty, true) || getIncapAt(tx, ty);
+      if (ally) {
+        sfx.heal();
+        if (ally.status === 'incapacitated') {
+          ally.status = ally.team === 'npc' ? 'fleeing' : 'active';
+          ally.hp = Math.min(ally.maxHp, sk.reviveHp || 4);
+          ally.ct = 25;
+          spawnFloat(ally.x, ally.y, 'REVIVED!', '#7bc49a', 14);
+          setLog(`${unit.name} stabilized ${ally.name}!`);
+          unit.xp += 35;
+        } else {
+          const gained = Math.min(sk.heal, ally.maxHp - ally.hp);
+          ally.hp += gained;
+          spawnFloat(ally.x, ally.y, `+${gained} HP`, '#7bc49a', 14);
+          setLog(`${unit.name} patched up ${ally.name} (+${gained} HP).`);
+          unit.xp += 15;
+        }
+        await wait(360);
+      }
+    } else if (sk.type === 'buff') {
+      const ally = getUnitAt(tx, ty, false);
+      if (ally) {
+        sfx.heal();
+        if (sk.id === 'guard') {
+          ally.braced = true;
+          spawnFloat(ally.x, ally.y, 'GUARDED!', '#f2be63', 13);
+          setLog(`${unit.name} raises an iron buckler to brace against incoming attacks.`);
+        } else {
+          ally.evadeBonus = 30;
+          spawnSparks(ally.x, ally.y, '#9db4a5', 12);
+          spawnFloat(ally.x, ally.y, 'SHROUDED!', '#94bfd4', 13);
+          setLog(`${unit.name} shrouds ${ally.name} in protective smoke herbs (+30% evade).`);
+        }
+        await wait(300);
+      }
+    } else if (sk.type === 'attack') {
+      if (sk.projectile === 'arrow') {
+        sfx.bow();
+        await launchProjectile(unit.x, unit.y, tx, ty, 'arrow');
+      } else if (sk.projectile === 'flare') {
+        sfx.flare();
+        await launchProjectile(unit.x, unit.y, tx, ty, 'flare');
+        spawnSparks(tx, ty, '#f2be63', 18);
+      } else {
+        await animateLunge(unit, tx, ty);
+      }
+
+      // Gather affected targets
+      const hitList = [];
+      if (sk.aoeRadius) {
+        for (const u of state.units) {
+          if (u.team === 'goblin' && u.status === 'active' && distCheb(u.x, u.y, tx, ty) <= sk.aoeRadius) {
+            hitList.push(u);
+          }
+        }
+      } else {
+        const primary = getUnitAt(tx, ty, false);
+        if (primary && primary.team === 'goblin') hitList.push(primary);
+        if (sk.aoeAdjacent) {
+          for (const u of state.units) {
+            if (u === primary || u.team !== 'goblin' || u.status !== 'active') continue;
+            if (distCheb(u.x, u.y, unit.x, unit.y) <= 1 && distCheb(u.x, u.y, tx, ty) <= 1) hitList.push(u);
+          }
+        }
+      }
+
+      for (const tgt of hitList) {
+        const pv = computeAttackPreview(unit, sk, tgt.x, tgt.y);
+        const roll = Math.random() * 100;
+        if (roll > pv.acc) {
+          sfx.miss();
+          spawnFloat(tgt.x, tgt.y, 'MISS', '#c8c2b4', 13);
+          setLog(`${unit.name} missed ${tgt.name}.`);
+        } else {
+          const dmg = randInt(pv.minD, pv.maxD);
+          if (sk.forceDrop || sk.id === 'chop') sfx.heavyHit();
+          else sfx.meleeHit();
+          state.shake = Math.max(state.shake, sk.id === 'chop' ? 7 : 4);
+          applyDamage(tgt, dmg, unit.name);
+          unit.xp += tgt.status === 'dead' ? 40 : 15;
+          if (tgt.status === 'active') {
+            if (sk.delayTarget) {
+              tgt.ct += sk.delayTarget;
+              spawnFloat(tgt.x, tgt.y, `+${sk.delayTarget} CT`, '#94bfd4', 12);
+            }
+            if (sk.forceDrop && tgt.carryingId) {
+              releaseCaptive(tgt, 'DROPPED!');
+            }
+            if (sk.knockback) {
+              tryKnockback(tgt, unit.x, unit.y);
+            }
+          }
+        }
+      }
+      if (!hitList.length) {
+        spawnFloat(tx, ty, 'FLARE!', '#f2be63', 12);
+        setLog(`${unit.name}'s flare bursts brightly against the gloom.`);
+      }
+      await wait(360);
+    }
+
+    updateObjectiveChip();
+    if (checkBattleEnd()) return;
+
+    state.phase = 'playing';
+    selectSkill('move');
+    updateDock();
+    updateTimeline();
+  }
+
+  function checkBattleEnd() {
+    if (state.phase === 'ended') return true;
+    const activeGoblins = state.units.filter(u => u.team === 'goblin' && u.status === 'active');
+    const activePlayers = state.units.filter(u => u.team === 'player' && u.status === 'active');
+
+    if (activeGoblins.length === 0) {
+      state.phase = 'ended';
+      state.outcome = 'victory';
+      sfx.victory();
+      showResults();
+      return true;
+    }
+    if (activePlayers.length === 0) {
+      state.phase = 'ended';
+      state.outcome = 'defeat';
+      sfx.defeat();
+      showResults();
+      return true;
+    }
+    return false;
+  }
+
+  // =========================================================================
+  // 9. ANIMATIONS & FX
+  // =========================================================================
+  function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+  function randInt(a, b) {
+    return a + Math.floor(Math.random() * (b - a + 1));
+  }
+  function spawnFloat(x, y, text, color = '#fff', size = 14) {
+    floats.push({ x, y, text, color, size, life: 1.0, maxLife: 1.15 });
+  }
+  function spawnSparks(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.8 + Math.random() * 2.2;
+      particles.push({
+        kind: 'spark', x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        life: 0.45 + Math.random() * 0.25, maxLife: 0.6, color, r: 2 + Math.random() * 2.5
+      });
+    }
+  }
+  function animateMove(unit, path) {
+    return new Promise(resolve => {
+      if (!path || path.length < 2) { resolve(); return; }
+      let idx = 0;
+      const stepNext = () => {
+        if (idx >= path.length - 1) {
+          unit.x = path[path.length - 1].x;
+          unit.y = path[path.length - 1].y;
+          unit.renderX = unit.x; unit.renderY = unit.y;
+          if (unit.carryingId) {
+            const c = getUnitById(unit.carryingId);
+            if (c) { c.x = unit.x; c.y = unit.y; c.renderX = unit.x; c.renderY = unit.y; }
+          }
+          resolve();
+          return;
+        }
+        const from = path[idx];
+        const to = path[idx + 1];
+        unit.facing = to.y < from.y ? -1 : 1;
+        sfx.step();
+        animTweens.push({
+          t: 0, dur: 0.135,
+          update: p => {
+            unit.renderX = from.x + (to.x - from.x) * p;
+            unit.renderY = from.y + (to.y - from.y) * p;
+            if (unit.carryingId) {
+              const c = getUnitById(unit.carryingId);
+              if (c) { c.renderX = unit.renderX; c.renderY = unit.renderY; }
+            }
+          },
+          done: () => {
+            unit.x = to.x; unit.y = to.y;
+            idx++;
+            stepNext();
+          }
+        });
+      };
+      stepNext();
+    });
+  }
+  function animateLunge(unit, tx, ty) {
+    return new Promise(resolve => {
+      const sx = unit.x, sy = unit.y;
+      const lx = sx + (tx - sx) * 0.42;
+      const ly = sy + (ty - sy) * 0.42;
+      animTweens.push({
+        t: 0, dur: 0.22,
+        update: p => {
+          const k = p < 0.5 ? p * 2 : (1 - p) * 2;
+          unit.renderX = sx + (lx - sx) * k;
+          unit.renderY = sy + (ly - sy) * k;
+        },
+        done: () => { unit.renderX = sx; unit.renderY = sy; resolve(); }
+      });
+    });
+  }
+  function launchProjectile(x0, y0, x1, y1, kind) {
+    return new Promise(resolve => {
+      projectiles.push({
+        x0, y0, x1, y1, kind, t: 0, dur: kind === 'flare' ? 0.36 : 0.24, done: resolve
+      });
+    });
+  }
+
+  // =========================================================================
+  // 10. PROJECTION & CAMERA (TRUE 2D TOP-DOWN + ISOMETRIC 2.5D)
+  // =========================================================================
+  const canvas = document.getElementById('battle-canvas');
+  const ctx = canvas.getContext('2d');
+  let vw = window.innerWidth, vh = window.innerHeight, dpr = 1;
+
+  // Base tile metrics before zoom
+  const TILE_2D = 52;
+  const ISO_W = 68;
+  const ISO_H = 34;
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    canvas.width = Math.floor(vw * dpr);
+    canvas.height = Math.floor(vh * dpr);
+    canvas.style.width = `${vw}px`;
+    canvas.style.height = `${vh}px`;
+  }
+
+  function gridToWorld(gx, gy) {
+    if (viewMode === '2d') {
+      return {
+        x: (gx - MAP_W / 2 + 0.5) * TILE_2D,
+        y: (gy - MAP_H / 2 + 0.5) * TILE_2D
+      };
+    } else {
+      const cx = gx - MAP_W / 2 + 0.5;
+      const cy = gy - MAP_H / 2 + 0.5;
+      return {
+        x: (cx - cy) * (ISO_W / 2),
+        y: (cx + cy) * (ISO_H / 2)
+      };
+    }
+  }
+
+  function gridToScreen(gx, gy) {
+    const w = gridToWorld(gx, gy);
+    return {
+      x: vw / 2 + (w.x - cam.x) * cam.zoom,
+      y: vh / 2 + (w.y - cam.y) * cam.zoom
+    };
+  }
+
+  function screenToGrid(sx, sy) {
+    const wx = (sx - vw / 2) / cam.zoom + cam.x;
+    const wy = (sy - vh / 2) / cam.zoom + cam.y;
+    if (viewMode === '2d') {
+      const gx = Math.floor(wx / TILE_2D + MAP_W / 2);
+      const gy = Math.floor(wy / TILE_2D + MAP_H / 2);
+      if (gx < 0 || gy < 0 || gx >= MAP_W || gy >= MAP_H) return null;
+      return { x: gx, y: gy };
+    } else {
+      const a = wx / (ISO_W / 2);
+      const b = wy / (ISO_H / 2);
+      const gx = Math.round((a + b) / 2 + MAP_W / 2 - 0.5);
+      const gy = Math.round((b - a) / 2 + MAP_H / 2 - 0.5);
+      if (gx < 0 || gy < 0 || gx >= MAP_W || gy >= MAP_H) return null;
+      return { x: gx, y: gy };
+    }
+  }
+
+  function fitCamera() {
+    const isNarrow = vw <= 680;
+    const topHudH = isNarrow ? 58 : 66;
+    const bottomHudH = isNarrow ? 156 : 122;
+    const usableW = vw - 28;
+    const usableH = Math.max(220, vh - topHudH - bottomHudH - 22);
+    if (viewMode === '2d') {
+      const zW = usableW / (MAP_W * TILE_2D);
+      const zH = usableH / (MAP_H * TILE_2D);
+      cam.zoom = Math.max(0.45, Math.min(1.08, Math.min(zW, zH)));
+      // Shift camera slightly downward in world coords so map sits visually centered between HUD bars
+      cam.y = ((bottomHudH - topHudH) / 2) / cam.zoom;
+    } else {
+      const worldW = (MAP_W + MAP_H) * (ISO_W / 2) + 80;
+      const worldH = (MAP_W + MAP_H) * (ISO_H / 2) + 140;
+      const zW = usableW / worldW;
+      const zH = usableH / worldH;
+      cam.zoom = Math.max(0.44, Math.min(1.22, Math.min(zW, zH) * 1.14));
+      cam.y = ((bottomHudH - topHudH) / 2) / cam.zoom - 14;
+    }
+    cam.targetZoom = cam.zoom;
+    cam.x = 0;
+  }
+
+  function focusCameraOn(gx, gy, strength = 0.5) {
+    const w = gridToWorld(gx, gy);
+    cam.x = cam.x + (w.x - cam.x) * strength;
+    cam.y = cam.y + (w.y - cam.y) * strength;
+  }
+
+  // =========================================================================
+  // 11. DRAWING HELPERS (High-craft procedural 2D & Isometric 2.5D)
+  // =========================================================================
+  function isoTileDiamond(cx, cy, hw, hh) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - hh);
+    ctx.lineTo(cx + hw, cy);
+    ctx.lineTo(cx, cy + hh);
+    ctx.lineTo(cx - hw, cy);
+    ctx.closePath();
+  }
+
+  function drawIsoBox(cx, cy, hw, hh, h, topCol, leftCol, rightCol, strokeCol) {
+    // Top face
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - hh - h);
+    ctx.lineTo(cx + hw, cy - h);
+    ctx.lineTo(cx, cy + hh - h);
+    ctx.lineTo(cx - hw, cy - h);
+    ctx.closePath();
+    ctx.fillStyle = topCol;
+    ctx.fill();
+    if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 0.8; ctx.stroke(); }
+
+    // Left face
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, cy - h);
+    ctx.lineTo(cx, cy + hh - h);
+    ctx.lineTo(cx, cy + hh);
+    ctx.lineTo(cx - hw, cy);
+    ctx.closePath();
+    ctx.fillStyle = leftCol;
+    ctx.fill();
+    if (strokeCol) ctx.stroke();
+
+    // Right face
+    ctx.beginPath();
+    ctx.moveTo(cx + hw, cy - h);
+    ctx.lineTo(cx, cy + hh - h);
+    ctx.lineTo(cx, cy + hh);
+    ctx.lineTo(cx + hw, cy);
+    ctx.closePath();
+    ctx.fillStyle = rightCol;
+    ctx.fill();
+    if (strokeCol) ctx.stroke();
+  }
+
+  function tileBaseColors(t, n) {
+    // Weathered overcast fantasy village palette
+    if (t === T.SAFE || t === T.GATE_FLOOR) {
+      const v = Math.floor(n * 8);
+      return { top: `rgb(${116 + v}, ${112 + v}, ${98 + v})`, edge: 'rgba(60,55,45,0.4)' };
+    }
+    if (t === T.ROAD) {
+      const v = Math.floor(n * 10);
+      return { top: `rgb(${128 + v}, ${110 + v}, ${84 + v})`, edge: 'rgba(72,58,40,0.28)' };
+    }
+    if (t === T.MIASMA || t === T.ESCAPE) {
+      const e = t === T.ESCAPE ? -10 : 0;
+      const v = Math.floor(n * 10);
+      return { top: `rgb(${54 + v + e}, ${82 + v + e}, ${70 + v + e})`, edge: 'rgba(103,156,132,0.35)' };
+    }
+    const v = Math.floor(n * 12);
+    return { top: `rgb(${84 + v}, ${94 + v}, ${68 + Math.floor(v * 0.7)})`, edge: 'rgba(42,48,34,0.28)' };
+  }
+
+  function drawOverlayMarks(gx, gy, cx, cy, z) {
+    const k = `${gx},${gy}`;
+    const isMove = state.selectedSkillId === 'move' && state.reachable.has(k);
+    const isTgt = state.selectedSkillId !== 'move' && state.validTargets.has(k);
+    const activeHover = state.pendingTarget || state.hoverTile;
+    const isHover = activeHover && activeHover.x === gx && activeHover.y === gy;
+    const pulse = 0.75 + Math.sin(ambientTime * 4) * 0.22;
+
+    if (viewMode === 'iso') {
+      const hw = (ISO_W / 2) * z * 0.96;
+      const hh = (ISO_H / 2) * z * 0.96;
+      if (mapData.grid[gy][gx] === T.SAFE || mapData.grid[gy][gx] === T.GATE_FLOOR) {
+        isoTileDiamond(cx, cy, hw, hh);
+        ctx.fillStyle = 'rgba(219, 178, 96, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(219, 178, 96, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (mapData.grid[gy][gx] === T.ESCAPE) {
+        isoTileDiamond(cx, cy, hw, hh);
+        ctx.fillStyle = `rgba(116, 178, 146, ${0.14 * pulse})`;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(128, 194, 156, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      if (isMove) {
+        isoTileDiamond(cx, cy, hw * 0.92, hh * 0.92);
+        const cost = state.reachable.get(k).cost;
+        const unit = getUnitById(state.activeUnitId);
+        const crossesBurst = unit && (unit.apSpentThisTurn + cost) > BURST_THRESHOLD;
+        ctx.fillStyle = crossesBurst ? 'rgba(232, 122, 56, 0.34)' : 'rgba(219, 160, 68, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = crossesBurst ? 'rgba(255, 174, 112, 0.92)' : 'rgba(250, 208, 124, 0.88)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      if (isTgt) {
+        const sk = SKILLS[state.selectedSkillId];
+        isoTileDiamond(cx, cy, hw * 0.94, hh * 0.94);
+        const col = sk?.type === 'attack' ? '235, 88, 78' : '110, 210, 152';
+        ctx.fillStyle = `rgba(${col}, ${0.38 * pulse})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${col}, 1)`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+      if (isHover && state.phase === 'playing') {
+        isoTileDiamond(cx, cy, hw * 0.98, hh * 0.98);
+        ctx.strokeStyle = '#f5d48e';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    } else {
+      const s = TILE_2D * z;
+      const x0 = cx - s / 2, y0 = cy - s / 2;
+      if (mapData.grid[gy][gx] === T.SAFE || mapData.grid[gy][gx] === T.GATE_FLOOR) {
+        ctx.fillStyle = 'rgba(219, 178, 96, 0.14)';
+        ctx.fillRect(x0 + 1, y0 + 1, s - 2, s - 2);
+      }
+      if (mapData.grid[gy][gx] === T.ESCAPE) {
+        ctx.fillStyle = `rgba(116, 178, 146, ${0.15 * pulse})`;
+        ctx.fillRect(x0 + 1, y0 + 1, s - 2, s - 2);
+        ctx.strokeStyle = 'rgba(128, 194, 156, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
+      }
+      if (isMove) {
+        const cost = state.reachable.get(k).cost;
+        const unit = getUnitById(state.activeUnitId);
+        const crossesBurst = unit && (unit.apSpentThisTurn + cost) > BURST_THRESHOLD;
+        ctx.fillStyle = crossesBurst ? 'rgba(232, 122, 56, 0.25)' : 'rgba(219, 160, 68, 0.23)';
+        ctx.fillRect(x0 + 2, y0 + 2, s - 4, s - 4);
+        ctx.strokeStyle = crossesBurst ? 'rgba(244, 154, 92, 0.7)' : 'rgba(242, 190, 99, 0.58)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
+      }
+      if (isTgt) {
+        const sk = SKILLS[state.selectedSkillId];
+        const col = sk?.type === 'attack' ? '220, 82, 74' : '110, 196, 142';
+        ctx.fillStyle = `rgba(${col}, ${0.28 * pulse})`;
+        ctx.fillRect(x0 + 2, y0 + 2, s - 4, s - 4);
+        ctx.strokeStyle = `rgba(${col}, 0.9)`;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(x0 + 2, y0 + 2, s - 4, s - 4);
+      }
+      if (isHover && state.phase === 'playing') {
+        ctx.strokeStyle = '#f5d48e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x0 + 1, y0 + 1, s - 2, s - 2);
+      }
+    }
+  }
+
+  function drawIsoProp(t, cx, cy, z, n) {
+    const hw = (ISO_W / 2) * z;
+    const hh = (ISO_H / 2) * z;
+    if (t === T.WALL) {
+      const h = 42 * z;
+      drawIsoBox(cx, cy, hw, hh, h, '#8a867c', '#6a665f', '#524f49', 'rgba(25,24,22,0.45)');
+      // Battlement merlons
+      drawIsoBox(cx - hw * 0.4, cy - hh * 0.1 - h, hw * 0.3, hh * 0.3, 8 * z, '#98948a', '#726e66', '#56534c', 'rgba(25,24,22,0.35)');
+      drawIsoBox(cx + hw * 0.4, cy + hh * 0.1 - h, hw * 0.3, hh * 0.3, 8 * z, '#98948a', '#726e66', '#56534c', 'rgba(25,24,22,0.35)');
+    } else if (t === T.COTTAGE) {
+      const h = 34 * z;
+      drawIsoBox(cx, cy, hw * 0.94, hh * 0.94, h, '#998055', '#b8ab92', '#8e826c', 'rgba(30,24,18,0.4)');
+      // Warm candlelit window dot on left or right wall
+      ctx.fillStyle = '#f2b859';
+      ctx.beginPath();
+      ctx.arc(cx - hw * 0.42, cy - h * 0.44, 3.2 * z, 0, Math.PI * 2);
+      ctx.fill();
+      // Sloped thatched roof pyramid
+      const apexY = cy - h - 22 * z;
+      ctx.beginPath();
+      ctx.moveTo(cx, apexY);
+      ctx.lineTo(cx + hw * 1.02, cy - h + 2 * z);
+      ctx.lineTo(cx, cy + hh * 1.02 - h + 2 * z);
+      ctx.closePath();
+      ctx.fillStyle = '#6f5536';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, apexY);
+      ctx.lineTo(cx - hw * 1.02, cy - h + 2 * z);
+      ctx.lineTo(cx, cy + hh * 1.02 - h + 2 * z);
+      ctx.closePath();
+      ctx.fillStyle = '#8b6d46';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, apexY);
+      ctx.lineTo(cx + hw * 1.02, cy - h + 2 * z);
+      ctx.moveTo(cx, apexY);
+      ctx.lineTo(cx - hw * 1.02, cy - h + 2 * z);
+      ctx.strokeStyle = 'rgba(42,30,18,0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else if (t === T.CRATE) {
+      drawIsoBox(cx, cy, hw * 0.52, hh * 0.52, 18 * z, '#9a7446', '#7a5934', '#5c4226', 'rgba(28,18,10,0.5)');
+      // Cross brace
+      ctx.strokeStyle = 'rgba(42,28,14,0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw * 0.45, cy - 15 * z);
+      ctx.lineTo(cx, cy + hh * 0.45 - 3 * z);
+      ctx.stroke();
+    } else if (t === T.HAY) {
+      drawIsoBox(cx, cy, hw * 0.58, hh * 0.58, 15 * z, '#cbb066', '#ab904c', '#877039', 'rgba(48,38,16,0.45)');
+    } else if (t === T.FENCE) {
+      drawIsoBox(cx - hw * 0.35, cy - hh * 0.1, hw * 0.14, hh * 0.14, 18 * z, '#8d6c45', '#6e5232', '#523c24');
+      drawIsoBox(cx + hw * 0.35, cy + hh * 0.1, hw * 0.14, hh * 0.14, 18 * z, '#8d6c45', '#6e5232', '#523c24');
+      ctx.strokeStyle = '#7e5d38';
+      ctx.lineWidth = 3.6 * z;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw * 0.4, cy - 11 * z);
+      ctx.lineTo(cx + hw * 0.4, cy - 9 * z);
+      ctx.moveTo(cx - hw * 0.4, cy - 5 * z);
+      ctx.lineTo(cx + hw * 0.4, cy - 3 * z);
+      ctx.stroke();
+    } else if (t === T.RUIN) {
+      const h = (14 + n * 7) * z;
+      drawIsoBox(cx, cy, hw * 0.72, hh * 0.62, h, '#87837a', '#64615a', '#4d4a44', 'rgba(20,20,18,0.4)');
+    } else if (t === T.WELL) {
+      drawIsoBox(cx, cy, hw * 0.56, hh * 0.56, 16 * z, '#848078', '#66625b', '#4d4944', 'rgba(20,18,15,0.4)');
+      // Dark water center
+      ctx.fillStyle = '#243c44';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 16 * z, hw * 0.32, hh * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Well posts & tiny beam
+      ctx.strokeStyle = '#5a432a';
+      ctx.lineWidth = 2.4 * z;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10 * z, cy - 16 * z); ctx.lineTo(cx - 10 * z, cy - 38 * z);
+      ctx.moveTo(cx + 10 * z, cy - 16 * z); ctx.lineTo(cx + 10 * z, cy - 38 * z);
+      ctx.moveTo(cx - 13 * z, cy - 38 * z); ctx.lineTo(cx + 13 * z, cy - 38 * z);
+      ctx.stroke();
+    } else if (t === T.TREE) {
+      // Trunk
+      ctx.fillStyle = '#513c2a';
+      ctx.fillRect(cx - 3.5 * z, cy - 26 * z, 7 * z, 26 * z);
+      // Ashy high-fantasy canopy clusters
+      const c1 = n > 0.5 ? '#4e6346' : '#566444';
+      const c2 = n > 0.5 ? '#3a4a33' : '#404c33';
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx + 4 * z, cy + 2 * z, 18 * z, 9 * z, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.arc(cx + 6 * z, cy - 28 * z, 14 * z, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(cx - 5 * z, cy - 32 * z, 15 * z, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#657a55';
+      ctx.beginPath(); ctx.arc(cx - 3 * z, cy - 41 * z, 11 * z, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function draw2DProp(t, cx, cy, z, n) {
+    const s = TILE_2D * z;
+    const x0 = cx - s / 2, y0 = cy - s / 2;
+    if (t === T.WALL) {
+      ctx.fillStyle = '#6e6a63';
+      ctx.fillRect(x0, y0, s, s);
+      ctx.fillStyle = '#8b867d';
+      ctx.fillRect(x0 + 2 * z, y0 + 2 * z, s - 4 * z, s * 0.45);
+      // Battlements
+      ctx.fillStyle = '#a09b91';
+      ctx.fillRect(x0 + 3 * z, y0 + 2 * z, s * 0.28, s * 0.22);
+      ctx.fillRect(x0 + s * 0.62, y0 + 2 * z, s * 0.28, s * 0.22);
+      ctx.strokeStyle = 'rgba(20,18,16,0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0, y0, s, s);
+    } else if (t === T.COTTAGE) {
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(x0 + 5 * z, y0 + 5 * z, s, s);
+      ctx.fillStyle = '#7e613e';
+      ctx.fillRect(x0 + 1 * z, y0 + 1 * z, s - 2 * z, s - 2 * z);
+      ctx.fillStyle = '#92724a';
+      ctx.fillRect(x0 + 2 * z, y0 + 2 * z, s - 4 * z, s * 0.48);
+      ctx.strokeStyle = '#4e3922';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 + 1 * z, y0 + 1 * z, s - 2 * z, s - 2 * z);
+    } else if (t === T.CRATE) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(cx - s * 0.24 + 3 * z, cy - s * 0.24 + 3 * z, s * 0.56, s * 0.56);
+      ctx.fillStyle = '#8b653c';
+      ctx.fillRect(cx - s * 0.28, cy - s * 0.28, s * 0.56, s * 0.56);
+      ctx.strokeStyle = '#4b331b';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(cx - s * 0.28, cy - s * 0.28, s * 0.56, s * 0.56);
+      ctx.beginPath(); ctx.moveTo(cx - s * 0.26, cy - s * 0.26); ctx.lineTo(cx + s * 0.26, cy + s * 0.26); ctx.stroke();
+    } else if (t === T.HAY) {
+      ctx.fillStyle = '#c4a65a';
+      ctx.fillRect(cx - s * 0.3, cy - s * 0.24, s * 0.6, s * 0.48);
+      ctx.strokeStyle = '#7a6330';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - s * 0.3, cy - s * 0.24, s * 0.6, s * 0.48);
+    } else if (t === T.FENCE) {
+      ctx.fillStyle = '#7e5d38';
+      ctx.fillRect(x0 + 3 * z, cy - 3 * z, s - 6 * z, 6 * z);
+      ctx.fillStyle = '#5a4124';
+      ctx.fillRect(x0 + 4 * z, cy - 6 * z, 6 * z, 12 * z);
+      ctx.fillRect(x0 + s - 10 * z, cy - 6 * z, 6 * z, 12 * z);
+    } else if (t === T.RUIN) {
+      ctx.fillStyle = '#6f6b64';
+      ctx.fillRect(x0 + 4 * z, cy - 8 * z, s - 8 * z, 16 * z);
+      ctx.strokeStyle = '#3f3d38';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x0 + 4 * z, cy - 8 * z, s - 8 * z, 16 * z);
+    } else if (t === T.WELL) {
+      ctx.fillStyle = '#7d7971';
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#223b44';
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.24, 0, Math.PI * 2); ctx.fill();
+    } else if (t === T.TREE) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.arc(cx + 4 * z, cy + 4 * z, s * 0.38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = n > 0.5 ? '#4c6244' : '#536243';
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#688057';
+      ctx.beginPath(); ctx.arc(cx - 4 * z, cy - 4 * z, s * 0.22, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawUnit(u) {
+    if (u.status === 'dead' || u.status === 'saved' || u.status === 'abducted' || u.status === 'carried') return;
+    const p = gridToScreen(u.renderX, u.renderY);
+    const z = cam.zoom;
+    const isActive = u.id === state.activeUnitId;
+    const bob = u.status === 'incapacitated' ? 0 : Math.sin(ambientTime * 3.4 + u.id) * 1.6 * z;
+    const baseR = (viewMode === 'iso' ? 14 : 16) * z;
+
+    // Ground selection / status ring
+    if (isActive) {
+      ctx.save();
+      ctx.strokeStyle = u.team === 'player' ? '#f2be63' : u.team === 'goblin' ? '#e3655d' : '#7bc49a';
+      ctx.lineWidth = 2.4 * z;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + (viewMode === 'iso' ? 2 * z : 0), baseR * 1.18, baseR * (viewMode === 'iso' ? 0.62 : 1.08), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (u.status === 'cowering') {
+      const pulse = 0.55 + Math.sin(ambientTime * 3.8 + u.id) * 0.35;
+      ctx.strokeStyle = `rgba(123, 196, 154, ${pulse})`;
+      ctx.lineWidth = 1.8 * z;
+      ctx.setLineDash([4 * z, 3 * z]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + (viewMode === 'iso' ? 2 * z : 0), baseR * 1.15, baseR * (viewMode === 'iso' ? 0.6 : 1.05), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (u.status === 'incapacitated') {
+      const pulse = 0.5 + Math.sin(ambientTime * 5) * 0.4;
+      ctx.strokeStyle = `rgba(227, 101, 93, ${pulse})`;
+      ctx.lineWidth = 2.2 * z;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + (viewMode === 'iso' ? 2 * z : 0), baseR * 1.12, baseR * (viewMode === 'iso' ? 0.6 : 1.05), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + (viewMode === 'iso' ? 3 * z : 5 * z), baseR * 0.85, baseR * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (u.status === 'incapacitated') {
+      // Lying down silhouette
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = u.flash > 0 ? '#fff' : u.color;
+      ctx.beginPath(); ctx.ellipse(0, 0, baseR * 0.95, baseR * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0c7a5';
+      ctx.beginPath(); ctx.arc(-baseR * 0.65, -2 * z, baseR * 0.34, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      drawOverheadLabel(p.x, p.y - 16 * z, 'DOWN!', '#e3655d', z);
+      return;
+    }
+
+    if (viewMode === 'iso') {
+      // Painted tactical miniature standing upright!
+      const h = u.archetype === 'brute' ? 30 * z : u.team === 'goblin' ? 21 * z : 26 * z;
+      const bodyW = u.archetype === 'brute' ? 11 * z : u.team === 'goblin' ? 7.5 * z : 8.5 * z;
+      const by = p.y - bob;
+
+      // Cloak / torso
+      ctx.fillStyle = u.flash > 0 ? '#ffffff' : u.color;
+      ctx.strokeStyle = 'rgba(12,12,12,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(p.x - bodyW, by);
+      ctx.lineTo(p.x - bodyW * 0.72, by - h * 0.68);
+      ctx.lineTo(p.x + bodyW * 0.72, by - h * 0.68);
+      ctx.lineTo(p.x + bodyW, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Accent sash / trim
+      ctx.fillStyle = u.accent;
+      ctx.fillRect(p.x - bodyW * 0.72, by - h * 0.42, bodyW * 1.44, 3 * z);
+
+      // Head
+      ctx.fillStyle = u.team === 'goblin' ? '#6c8d4d' : '#dfbe99';
+      ctx.beginPath();
+      ctx.arc(p.x, by - h * 0.82, (u.archetype === 'brute' ? 7.5 : 6) * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Goblin pointed ears & eyes
+      if (u.team === 'goblin') {
+        ctx.fillStyle = '#6c8d4d';
+        ctx.beginPath();
+        ctx.moveTo(p.x - 5 * z, by - h * 0.85); ctx.lineTo(p.x - 11 * z, by - h * 0.94); ctx.lineTo(p.x - 4 * z, by - h * 0.75);
+        ctx.moveTo(p.x + 5 * z, by - h * 0.85); ctx.lineTo(p.x + 11 * z, by - h * 0.94); ctx.lineTo(p.x + 4 * z, by - h * 0.75);
+        ctx.fill();
+        ctx.fillStyle = '#e86842';
+        ctx.beginPath();
+        ctx.arc(p.x - 2.2 * z, by - h * 0.82, 1.3 * z, 0, Math.PI * 2);
+        ctx.arc(p.x + 2.2 * z, by - h * 0.82, 1.3 * z, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (u.archetype === 'hood') {
+        // Hood / cloak cap
+        ctx.fillStyle = '#38523f';
+        ctx.beginPath(); ctx.arc(p.x, by - h * 0.9, 6.2 * z, Math.PI, 0); ctx.fill();
+      } else if (u.archetype === 'shawl') {
+        ctx.fillStyle = '#3c5360';
+        ctx.beginPath(); ctx.arc(p.x, by - h * 0.88, 6.5 * z, Math.PI * 0.95, 0.05); ctx.fill();
+      } else if (u.archetype === 'straw') {
+        // Straw brim hat
+        ctx.fillStyle = '#c4a259';
+        ctx.beginPath(); ctx.ellipse(p.x, by - h * 0.98, 9 * z, 2.8 * z, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Weapon silhouette (driven by equipped weaponId!)
+      drawIsoWeapon(u, p.x, by, h, z);
+
+      // Slung captive bundle on goblin's back!
+      if (u.carryingId) {
+        ctx.fillStyle = '#cbbba0';
+        ctx.strokeStyle = '#3a2b1d';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(p.x - 4 * z, by - h * 0.62, 8.5 * z, 5 * z, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawOverheadLabel(p.x, by - h - 22 * z, 'CAPTIVE!', '#e39b44', z);
+      }
+
+      // HP bar & tiny status icon above head
+      drawUnitHpBar(p.x, by - h - 10 * z, u, z);
+      if (u.status === 'cowering') drawOverheadLabel(p.x, by - h - 19 * z, 'HELP', '#7bc49a', z);
+      if (u.status === 'fleeing') drawOverheadLabel(p.x, by - h - 19 * z, 'FLEE', '#f2be63', z);
+    } else {
+      // Top-down 2D crisp token with painted border + glyph
+      const r = baseR * 0.88;
+      ctx.fillStyle = u.flash > 0 ? '#fff' : u.color;
+      ctx.strokeStyle = u.team === 'player' ? '#f2be63' : u.team === 'goblin' ? '#d4544c' : '#7bc49a';
+      ctx.lineWidth = 2.4 * z;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f5f0e6';
+      ctx.font = `700 ${Math.max(10, Math.round(13 * z))}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-serif')}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(u.glyph, p.x, p.y + 0.5);
+
+      if (u.carryingId) {
+        ctx.fillStyle = '#e39b44';
+        ctx.beginPath(); ctx.arc(p.x + r * 0.72, p.y - r * 0.65, 5.5 * z, 0, Math.PI * 2); ctx.fill();
+        drawOverheadLabel(p.x, p.y - r - 18 * z, 'CAPTIVE', '#e39b44', z);
+      }
+      drawUnitHpBar(p.x, p.y - r - 8 * z, u, z);
+      if (u.status === 'cowering') drawOverheadLabel(p.x, p.y - r - 16 * z, 'HELP', '#7bc49a', z);
+    }
+  }
+
+  function drawIsoWeapon(u, x, by, h, z) {
+    ctx.strokeStyle = '#d8d2c5';
+    ctx.lineWidth = 1.8 * z;
+    if (u.team === 'player') {
+      const w = u.weaponId;
+      if (w === 'pitchfork') {
+        ctx.beginPath();
+        ctx.moveTo(x + 9 * z, by - 2 * z); ctx.lineTo(x + 12 * z, by - h - 7 * z);
+        ctx.moveTo(x + 9 * z, by - h - 2 * z); ctx.lineTo(x + 9 * z, by - h - 8 * z);
+        ctx.moveTo(x + 15 * z, by - h - 2 * z); ctx.lineTo(x + 15 * z, by - h - 8 * z);
+        ctx.stroke();
+      } else if (w === 'spear') {
+        ctx.strokeStyle = '#7c5d3a';
+        ctx.beginPath(); ctx.moveTo(x + 9 * z, by - 1 * z); ctx.lineTo(x + 12 * z, by - h - 8 * z); ctx.stroke();
+        ctx.fillStyle = '#dce4e8';
+        ctx.beginPath();
+        ctx.moveTo(x + 12 * z, by - h - 13 * z);
+        ctx.lineTo(x + 9.5 * z, by - h - 6 * z);
+        ctx.lineTo(x + 14.5 * z, by - h - 6 * z);
+        ctx.closePath(); ctx.fill();
+      } else if (w === 'shortbow' || w === 'longbow') {
+        ctx.strokeStyle = w === 'longbow' ? '#c8a165' : '#a47e49';
+        ctx.lineWidth = (w === 'longbow' ? 2.2 : 1.8) * z;
+        ctx.beginPath();
+        ctx.arc(x + 8 * z, by - h * 0.55, (w === 'longbow' ? 10 : 8) * z, -1.25, 1.25);
+        ctx.stroke();
+      } else if (w === 'hatchet') {
+        ctx.strokeStyle = '#6d4b2d';
+        ctx.beginPath(); ctx.moveTo(x + 9 * z, by - 2 * z); ctx.lineTo(x + 11 * z, by - h * 0.9); ctx.stroke();
+        ctx.fillStyle = '#c8ced2';
+        ctx.fillRect(x + 9 * z, by - h * 0.95, 7 * z, 5 * z);
+      } else if (w === 'staff') {
+        ctx.strokeStyle = '#8b6a42';
+        ctx.beginPath(); ctx.moveTo(x + 9 * z, by); ctx.lineTo(x + 9 * z, by - h - 4 * z); ctx.stroke();
+        ctx.fillStyle = '#f2be63';
+        ctx.beginPath(); ctx.arc(x + 9 * z, by - h - 6 * z, 3 * z, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (u.archetype === 'brute') {
+      ctx.strokeStyle = '#4e3924';
+      ctx.lineWidth = 3.2 * z;
+      ctx.beginPath(); ctx.moveTo(x + 11 * z, by - 5 * z); ctx.lineTo(x + 14 * z, by - h - 2 * z); ctx.stroke();
+    } else if (u.team === 'goblin') {
+      ctx.strokeStyle = '#b4b8b5';
+      ctx.beginPath(); ctx.moveTo(x + 7 * z, by - 8 * z); ctx.lineTo(x + 13 * z, by - 14 * z); ctx.stroke();
+    }
+  }
+
+  function drawUnitHpBar(x, y, u, z) {
+    const w = 28 * z, h = 4 * z;
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
+    ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
+    const pct = Math.max(0, u.hp / u.maxHp);
+    ctx.fillStyle = u.team === 'player' ? '#e0a94c' : u.team === 'goblin' ? '#cf4d46' : '#6cb88c';
+    ctx.fillRect(x - w / 2, y, w * pct, h);
+  }
+
+  function drawOverheadLabel(x, y, text, color, z) {
+    ctx.font = `700 ${Math.max(9, Math.round(9.5 * z))}px ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillText(text, x + 1, y + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawPathPreview() {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    const targetTile = state.pendingTarget || state.hoverTile;
+    if (!targetTile) return;
+    const k = `${targetTile.x},${targetTile.y}`;
+
+    if (state.selectedSkillId === 'move' && state.reachable.has(k)) {
+      const info = state.reachable.get(k);
+      ctx.save();
+      ctx.strokeStyle = '#f5d48e';
+      ctx.lineWidth = 3 * cam.zoom;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.setLineDash([7 * cam.zoom, 5 * cam.zoom]);
+      ctx.beginPath();
+      info.path.forEach((pt, i) => {
+        const s = gridToScreen(pt.x, pt.y);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const endS = gridToScreen(targetTile.x, targetTile.y);
+      ctx.fillStyle = '#181a1c';
+      ctx.strokeStyle = '#f5d48e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(endS.x, endS.y - 12 * cam.zoom, 10 * cam.zoom, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f5d48e';
+      ctx.font = `700 ${Math.max(10, Math.round(10 * cam.zoom))}px ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${info.cost}`, endS.x, endS.y - 11.5 * cam.zoom);
+      ctx.restore();
+    } else if (state.selectedSkillId !== 'move' && state.validTargets.has(k)) {
+      const a = gridToScreen(active.x, active.y);
+      const b = gridToScreen(targetTile.x, targetTile.y);
+      const sk = SKILLS[state.selectedSkillId];
+      ctx.save();
+      ctx.strokeStyle = sk.type === 'attack' ? 'rgba(235, 106, 98, 0.9)' : 'rgba(123, 196, 154, 0.9)';
+      ctx.lineWidth = 2.4 * cam.zoom;
+      ctx.setLineDash([6 * cam.zoom, 4 * cam.zoom]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y - 14 * cam.zoom);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 38 * cam.zoom, b.x, b.y - 12 * cam.zoom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function renderFrame(dt) {
+    ambientTime += dt;
+    // Smooth zoom
+    cam.zoom += (cam.targetZoom - cam.zoom) * Math.min(1, dt * 10);
+    // Screen shake decay
+    state.shake = Math.max(0, state.shake - dt * 18);
+    const sx = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+    const sy = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+
+    // Update tweens
+    for (let i = animTweens.length - 1; i >= 0; i--) {
+      const tw = animTweens[i];
+      tw.t += dt;
+      const p = Math.min(1, tw.t / tw.dur);
+      tw.update(p);
+      if (p >= 1) { animTweens.splice(i, 1); tw.done(); }
+    }
+    // Update projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.t += dt;
+      if (pr.t >= pr.dur) { projectiles.splice(i, 1); pr.done(); }
+    }
+    // Update hit flashes
+    state.units.forEach(u => { if (u.flash > 0) u.flash = Math.max(0, u.flash - dt * 5); });
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.translate(sx, sy);
+
+    const z = cam.zoom;
+
+    // 1. Render ground plane
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const t = mapData.grid[y][x];
+        const n = mapData.seed[y][x];
+        const p = gridToScreen(x, y);
+        const col = tileBaseColors(t, n);
+
+        if (viewMode === 'iso') {
+          isoTileDiamond(p.x, p.y, (ISO_W / 2) * z, (ISO_H / 2) * z);
+          ctx.fillStyle = col.top;
+          ctx.fill();
+          ctx.strokeStyle = col.edge;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        } else {
+          const s = TILE_2D * z;
+          ctx.fillStyle = col.top;
+          ctx.fillRect(p.x - s / 2, p.y - s / 2, s + 0.5, s + 0.5);
+          ctx.strokeStyle = col.edge;
+          ctx.lineWidth = 0.7;
+          ctx.strokeRect(p.x - s / 2, p.y - s / 2, s, s);
+        }
+        drawOverlayMarks(x, y, p.x, p.y, z);
+      }
+    }
+
+    // Zone labels painted directly on ground for instant tactical readability
+    const gatePos = gridToScreen(8.5, 1.0);
+    drawOverheadLabel(gatePos.x, gatePos.y, 'SAFE ZONE', 'rgba(242, 206, 130, 0.75)', Math.max(1.0, z));
+    const escPos = gridToScreen(8.5, MAP_H - 0.9);
+    drawOverheadLabel(escPos.x, escPos.y, 'MIASMA ESCAPE', 'rgba(138, 206, 174, 0.72)', Math.max(0.95, z));
+
+    // 2. Depth-sorted props & units
+    if (viewMode === 'iso') {
+      const renderables = [];
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          const t = mapData.grid[y][x];
+          if (BLOCKS_MOVE.has(t)) {
+            renderables.push({ depth: x + y, kind: 'prop', t, x, y, n: mapData.seed[y][x] });
+          }
+        }
+      }
+      for (const u of state.units) {
+        if (u.status === 'dead' || u.status === 'saved' || u.status === 'abducted' || u.status === 'carried') continue;
+        renderables.push({ depth: u.renderX + u.renderY + 0.12, kind: 'unit', u });
+      }
+      renderables.sort((a, b) => a.depth - b.depth);
+      for (const r of renderables) {
+        if (r.kind === 'prop') {
+          const p = gridToScreen(r.x, r.y);
+          drawIsoProp(r.t, p.x, p.y, z, r.n);
+        } else {
+          drawUnit(r.u);
+        }
+      }
+    } else {
+      for (let y = 0; y < MAP_H; y++) {
+        for (let x = 0; x < MAP_W; x++) {
+          const t = mapData.grid[y][x];
+          if (BLOCKS_MOVE.has(t)) {
+            const p = gridToScreen(x, y);
+            draw2DProp(t, p.x, p.y, z, mapData.seed[y][x]);
+          }
+        }
+      }
+      state.units.forEach(drawUnit);
+    }
+
+    // 3. Path / target arc preview
+    drawPathPreview();
+
+    // 4. Lantern warm glow haloes
+    const flicker = 0.92 + Math.sin(ambientTime * 7.5) * 0.08;
+    for (const l of LANTERNS) {
+      const p = gridToScreen(l.x, l.y);
+      const gy = viewMode === 'iso' ? p.y - 26 * z : p.y;
+      const rad = 52 * z * flicker;
+      const g = ctx.createRadialGradient(p.x, gy, 2, p.x, gy, rad);
+      g.addColorStop(0, 'rgba(255, 200, 96, 0.36)');
+      g.addColorStop(1, 'rgba(255, 180, 70, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, gy, rad, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 5. Ambient miasma, smoke & sparks
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      if (pt.kind === 'miasma') {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt * 0.4;
+        if (pt.x < -1) pt.x = MAP_W + 0.5;
+        if (pt.x > MAP_W + 1) pt.x = -0.5;
+        if (pt.y < MAP_H - 3.3) pt.y = MAP_H - 0.1;
+        const s = gridToScreen(pt.x, pt.y);
+        const r = pt.r * z;
+        const a = pt.alpha * (0.75 + Math.sin(ambientTime * 1.4 + pt.phase) * 0.25);
+        const g = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, r);
+        g.addColorStop(0, `rgba(116, 174, 148, ${a})`);
+        g.addColorStop(1, 'rgba(68, 108, 92, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
+      } else if (pt.kind === 'smoke') {
+        pt.life += dt * 0.28;
+        if (pt.life >= 1) pt.life = 0;
+        const s = gridToScreen(pt.originX + pt.life * 0.5, pt.originY - pt.life * 0.35);
+        const up = viewMode === 'iso' ? (58 + pt.life * 45) * z : pt.life * 20 * z;
+        ctx.fillStyle = `rgba(195, 190, 178, ${(1 - pt.life) * 0.22})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y - up, (pt.r + pt.life * 9) * z, 0, Math.PI * 2); ctx.fill();
+      } else if (pt.kind === 'spark') {
+        pt.life -= dt;
+        if (pt.life <= 0) { particles.splice(i, 1); continue; }
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        const s = gridToScreen(pt.x, pt.y);
+        ctx.globalAlpha = pt.life / pt.maxLife;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(s.x, s.y - 12 * z, pt.r * z, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // 6. Projectiles
+    for (const pr of projectiles) {
+      const k = Math.min(1, pr.t / pr.dur);
+      const s0 = gridToScreen(pr.x0, pr.y0);
+      const s1 = gridToScreen(pr.x1, pr.y1);
+      const arc = Math.sin(k * Math.PI) * (pr.kind === 'flare' ? 62 : 28) * z;
+      const px = s0.x + (s1.x - s0.x) * k;
+      const py = s0.y + (s1.y - s0.y) * k - 16 * z - arc;
+      ctx.fillStyle = pr.kind === 'flare' ? '#ffd26b' : pr.kind === 'sling' ? '#a69e90' : '#ede4c8';
+      ctx.beginPath(); ctx.arc(px, py, (pr.kind === 'flare' ? 5 : 3.2) * z, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 7. Floating text popups
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const fl = floats[i];
+      fl.life -= dt / fl.maxLife;
+      if (fl.life <= 0) { floats.splice(i, 1); continue; }
+      const s = gridToScreen(fl.x, fl.y);
+      const rise = (1 - fl.life) * 34 * z;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fl.life * 1.4);
+      ctx.font = `800 ${Math.round(fl.size * Math.max(0.85, z))}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillText(fl.text, s.x + 1, s.y - 26 * z - rise + 1);
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, s.x, s.y - 26 * z - rise);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  let lastFrame = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    renderFrame(dt);
+    requestAnimationFrame(loop);
+  }
+
+  // =========================================================================
+  // 12. UI BINDINGS, TIMELINE & DOCK UPDATES
+  // =========================================================================
+  const elTimeline = document.getElementById('timeline-strip');
+  const elLog = document.getElementById('log-line');
+  const elBanner = document.getElementById('turn-banner');
+  const elPreview = document.getElementById('preview-card');
+  let bannerTimer = null;
+
+  function setLog(msg) {
+    state.log = msg;
+    elLog.textContent = msg;
+  }
+
+  function showBanner(text, cls = 'player') {
+    elBanner.textContent = text;
+    elBanner.className = `show ${cls}`;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { elBanner.className = ''; }, 1450);
+  }
+
+  function updateObjectiveChip() {
+    const saved = state.savedNpcList.length;
+    const totalNpc = state.units.filter(u => u.team === 'npc').length;
+    const gobs = state.units.filter(u => u.team === 'goblin' && u.status === 'active').length;
+    document.getElementById('obj-saved').textContent = `${saved}/${totalNpc}`;
+    document.getElementById('obj-goblins').textContent = `${gobs}`;
+    const abWrap = document.getElementById('obj-abduct-wrap');
+    if (state.abductedList.length > 0) {
+      abWrap.style.display = 'inline';
+      document.getElementById('obj-abducted').textContent = `${state.abductedList.length}`;
+    } else {
+      abWrap.style.display = 'none';
+    }
+  }
+
+  function previewApCost() {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return 0;
+    const t = state.pendingTarget || state.hoverTile;
+    if (!t) return 0;
+    const k = `${t.x},${t.y}`;
+    if (state.selectedSkillId === 'move' && state.reachable.has(k)) {
+      return state.reachable.get(k).cost;
+    }
+    if (state.selectedSkillId !== 'move' && state.validTargets.has(k)) {
+      return SKILLS[state.selectedSkillId].ap;
+    }
+    return 0;
+  }
+
+  function updateTimeline() {
+    const active = getUnitById(state.activeUnitId);
+    let ghostDelay = null;
+    if (active && active.team === 'player' && state.phase === 'playing') {
+      const extra = previewApCost();
+      ghostDelay = calcTurnDelay(active, active.apSpentThisTurn + extra);
+    }
+    const items = getUpcomingTimeline(ghostDelay);
+    elTimeline.innerHTML = '';
+    for (const item of items) {
+      const u = item.unit;
+      const div = document.createElement('div');
+      div.className = `tl-token team-${u.team}${item.isActive ? ' active' : ''}${item.isGhost ? ' ghost' : ''}`;
+      const hpPct = Math.max(0, (u.hp / u.maxHp) * 100);
+      div.innerHTML = `
+        <div class="tl-glyph" style="background:${u.color}">${item.isGhost ? '⇢' : u.glyph}</div>
+        <div class="tl-meta">
+          <span class="tl-name">${item.isGhost ? 'Next' : u.name.split(' ')[0]}</span>
+          <span class="tl-ct">${item.isActive ? 'NOW' : `+${item.ct}`}</span>
+        </div>
+        ${item.isGhost ? '' : `<div class="tl-hp-bar"><div class="tl-hp-fill" style="width:${hpPct}%;background:${u.team==='player'?'#e0a94c':u.team==='goblin'?'#cf4d46':'#6cb88c'}"></div></div>`}
+      `;
+      div.addEventListener('click', () => focusCameraOn(u.x, u.y, 0.9));
+      elTimeline.appendChild(div);
+    }
+  }
+
+  function updateDock() {
+    const u = getUnitById(state.activeUnitId);
+    const strip = document.getElementById('actions-strip');
+    const endBtn = document.getElementById('end-turn-btn');
+    if (!u) return;
+
+    const port = document.getElementById('unit-portrait');
+    port.style.background = u.color;
+    port.firstChild.textContent = u.glyph;
+    document.getElementById('unit-lvl').textContent = u.level;
+    document.getElementById('unit-name').textContent = u.name;
+    document.getElementById('unit-role').textContent = u.team === 'player' ? u.role : u.status.toUpperCase();
+    document.getElementById('unit-hp-fill').style.width = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
+    document.getElementById('unit-hp-text').textContent = `${u.hp}/${u.maxHp}`;
+
+    // AP pips with Othercide Burst split notch!
+    const apEl = document.getElementById('unit-ap-pips');
+    const pvAp = previewApCost();
+    apEl.innerHTML = '';
+    for (let i = 0; i < u.maxAp; i++) {
+      if (i === BURST_THRESHOLD) {
+        const mark = document.createElement('div');
+        mark.className = 'ap-split-mark';
+        mark.title = 'Burst Threshold (5+ AP adds +30 CT delay)';
+        apEl.appendChild(mark);
+      }
+      const pip = document.createElement('div');
+      const spent = i < u.apSpentThisTurn;
+      const inPreview = !spent && i < u.apSpentThisTurn + pvAp;
+      const isBurstSlot = i >= BURST_THRESHOLD;
+      pip.className = `ap-pip ${spent ? 'spent' : inPreview ? 'preview' : 'avail'}${isBurstSlot ? ' burst' : ''}`;
+      apEl.appendChild(pip);
+    }
+    document.getElementById('unit-ap-text').textContent = `${u.ap}/${u.maxAp}`;
+
+    const isPlayerTurn = u.team === 'player' && state.phase === 'playing';
+    const nextDelay = calcTurnDelay(u, u.apSpentThisTurn);
+    document.getElementById('end-turn-delay').textContent = `+${nextDelay} CT`;
+    endBtn.disabled = !isPlayerTurn;
+
+    strip.innerHTML = '';
+    if (isPlayerTurn) {
+      const ids = ['move', ...u.skills];
+      const hasAdjCow = state.units.some(n => n.team === 'npc' && n.status === 'cowering' && distCheb(u.x, u.y, n.x, n.y) === 1);
+      const hasAdjIncap = state.units.some(n => n.status === 'incapacitated' && distCheb(u.x, u.y, n.x, n.y) === 1);
+      for (const sid of ids) {
+        const sk = SKILLS[sid];
+        if (!sk) continue;
+        const btn = document.createElement('button');
+        const crossesBurst = sk.ap > 0 && (u.apSpentThisTurn + sk.ap) > BURST_THRESHOLD;
+        let disabled = sk.ap > u.ap;
+        if (sid === 'rescue' && !hasAdjCow) disabled = true;
+        if (sid === 'stabilize' && !hasAdjIncap) disabled = true;
+        btn.className = `act-btn${state.selectedSkillId === sid ? ' selected' : ''}${sid === 'rescue' && hasAdjCow ? ' rescue-glow' : ''}`;
+        btn.disabled = disabled;
+        btn.innerHTML = `
+          <span class="act-ap${crossesBurst ? ' burst-warn' : ''}">${sid === 'move' ? '1/t' : sk.ap + 'AP'}</span>
+          <span class="act-icon">${sk.icon}</span>
+          <span class="act-label">${sk.name}</span>
+        `;
+        btn.addEventListener('click', () => { sfx.uiClick(); selectSkill(sid); });
+        strip.appendChild(btn);
+      }
+    } else {
+      const note = document.createElement('div');
+      note.style.cssText = 'display:flex;align-items:center;padding:0 12px;font-size:12px;color:var(--text-dim);';
+      note.textContent = u.team === 'goblin' ? 'Enemy raid acting…' : 'Townsfolk reacting…';
+      strip.appendChild(note);
+    }
+  }
+
+  function showPreviewCard(tx, ty) {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    const k = `${tx},${ty}`;
+    const elTitle = document.getElementById('pv-title');
+    const elCost = document.getElementById('pv-cost');
+    const elDesc = document.getElementById('pv-desc');
+    const elStats = document.getElementById('pv-stats');
+    const elTags = document.getElementById('pv-tags');
+    const btnConfirm = document.getElementById('pv-confirm');
+
+    elTags.innerHTML = '';
+    elStats.innerHTML = '';
+
+    if (state.selectedSkillId === 'move' && state.reachable.has(k)) {
+      const info = state.reachable.get(k);
+      const newDelay = calcTurnDelay(active, active.apSpentThisTurn + info.cost);
+      const curDelay = calcTurnDelay(active, active.apSpentThisTurn);
+      elTitle.textContent = `Move (${info.cost} tiles)`;
+      elCost.textContent = `${info.cost} AP`;
+      elDesc.textContent = mapData.grid[ty][tx] === T.MIASMA ? 'Caution: Miasma drains 1 HP/turn!' : 'Move along highlighted path.';
+      elStats.innerHTML = `
+        <div class="pv-stat">AP After<strong>${active.ap - info.cost}/${active.maxAp}</strong></div>
+        <div class="pv-stat">Turn Delay<strong>+${newDelay} CT</strong></div>
+      `;
+      if (active.apSpentThisTurn + info.cost > BURST_THRESHOLD && active.apSpentThisTurn <= BURST_THRESHOLD) {
+        elTags.innerHTML += `<span class="pv-tag bad">Triggers Burst (+30 CT)</span>`;
+      } else if (newDelay === curDelay) {
+        elTags.innerHTML += `<span class="pv-tag good">Quick Turn</span>`;
+      }
+      btnConfirm.textContent = 'Move Here';
+      elPreview.classList.add('show');
+    } else if (state.selectedSkillId !== 'move' && state.validTargets.has(k)) {
+      const sk = SKILLS[state.selectedSkillId];
+      elTitle.textContent = sk.name;
+      elCost.textContent = `${sk.ap} AP`;
+      elDesc.textContent = sk.desc;
+      if (sk.type === 'attack') {
+        const pv = computeAttackPreview(active, sk, tx, ty);
+        elStats.innerHTML = `
+          <div class="pv-stat">Hit Chance<strong>${pv.acc}%</strong></div>
+          <div class="pv-stat">Damage<strong>${pv.minD}–${pv.maxD}</strong></div>
+        `;
+        pv.tags.forEach(t => { elTags.innerHTML += `<span class="pv-tag ${t.cls}">${t.text}</span>`; });
+        btnConfirm.textContent = `Use ${sk.name}`;
+      } else if (sk.type === 'rescue') {
+        const npc = getUnitAt(tx, ty, false);
+        elTitle.textContent = `Send ${npc?.name || 'Villager'}`;
+        elTags.innerHTML = `<span class="pv-tag good">Runs to Gate Wall</span>`;
+        btnConfirm.textContent = 'Send Safe';
+      } else if (sk.type === 'heal') {
+        const ally = getUnitAt(tx, ty, true) || getIncapAt(tx, ty);
+        elTitle.textContent = `${sk.name} → ${ally?.name || ''}`;
+        elTags.innerHTML = `<span class="pv-tag good">${ally?.status === 'incapacitated' ? 'Revives Ally' : `+${sk.heal} HP`}</span>`;
+        btnConfirm.textContent = 'Confirm';
+      } else if (sk.type === 'buff') {
+        const ally = getUnitAt(tx, ty, false);
+        elTitle.textContent = `${sk.name} → ${ally?.name || 'Self'}`;
+        elTags.innerHTML = `<span class="pv-tag good">${sk.id === 'guard' ? 'Braced Defense' : '+30% Evasion'}</span>`;
+        btnConfirm.textContent = sk.id === 'guard' ? 'Raise Buckler' : 'Use Smoke Herb';
+      }
+      if (active.apSpentThisTurn + sk.ap > BURST_THRESHOLD && active.apSpentThisTurn <= BURST_THRESHOLD) {
+        elTags.innerHTML += `<span class="pv-tag bad">Burst (+30 CT)</span>`;
+      }
+      elPreview.classList.add('show');
+    } else {
+      hidePreviewCard();
+    }
+    updateDock();
+    updateTimeline();
+  }
+
+  function hidePreviewCard() {
+    elPreview.classList.remove('show');
+  }
+
+  function showResults() {
+    const win = state.outcome === 'victory';
+    const d = getDiff();
+    syncDifficultyBadges();
+    document.getElementById('res-eyebrow').textContent = win ? 'Victory · Oakhaven Holds' : 'Defeat · Gate Overrun';
+    document.getElementById('res-title').textContent = win ? 'The Raiders Scatter' : 'Night Falls on Oakhaven';
+    document.getElementById('res-sub').textContent = win
+      ? `${d.label}: saved ${state.savedNpcList.length} fleeing townsfolk and stopped ${raidSize - state.abductedList.length} abductions.`
+      : `${d.label}: ${state.abductedList.length} townsfolk were dragged into the miasma before help could arrive.`;
+
+    const pList = document.getElementById('res-players');
+    pList.innerHTML = '';
+    for (const u of state.units.filter(x => x.team === 'player')) {
+      const abducted = u.status === 'abducted';
+      const down = u.status === 'incapacitated';
+      const gearLabel = [WEAPONS[u.weaponId]?.name || 'Unarmed', u.itemId !== 'none' ? ITEMS[u.itemId]?.name : null].filter(Boolean).join(' · ');
+      let badge = '';
+      let detail = gearLabel;
+      if (abducted) {
+        badge = `<span class="badge lost">Abducted</span>`;
+        detail = `${gearLabel} · No XP`;
+      } else if (win) {
+        const gainedLevel = u.xp >= 35 || u.status === 'active';
+        if (gainedLevel) {
+          u.level++;
+          if (u.rosterId) playthrough.levels[u.rosterId] = u.level;
+        }
+        badge = `<span class="badge lvl">${gainedLevel ? `Lv.${u.level} ▲` : `Lv.${u.level}`}</span>`;
+        detail = `${gearLabel} · ${down ? 'Recovered' : 'Survived'} · ${u.xp} XP`;
+      } else {
+        badge = `<span class="badge ${down ? 'lost' : 'rec'}">${down ? 'Down' : 'Survived'}</span>`;
+      }
+      pList.innerHTML += `<div class="result-row"><div><div class="result-name">${u.name}</div><div class="result-detail">${detail}</div></div>${badge}</div>`;
+    }
+
+    const nList = document.getElementById('res-npcs');
+    nList.innerHTML = '';
+    for (const u of state.units.filter(x => x.team === 'npc')) {
+      let badge = `<span class="badge rec">On Field</span>`;
+      if (u.status === 'saved') badge = `<span class="badge safe">Saved</span>`;
+      else if (u.status === 'abducted') badge = `<span class="badge lost">Abducted</span>`;
+      else if (win) badge = `<span class="badge safe">Recovered</span>`;
+      nList.innerHTML += `<div class="result-row"><div class="result-name">${u.name}</div>${badge}</div>`;
+    }
+    document.getElementById('results-screen').classList.remove('hidden');
+  }
+
+  function renderMusterScreen() {
+    syncDifficultyBadges();
+    const d = getDiff();
+    const left = remainingPoints();
+    const activeCount = playthrough.activeIds.length;
+    const npcCount = VILLAGER_POOL.length - activeCount;
+
+    const ptsEl = document.getElementById('muster-pts-left');
+    ptsEl.textContent = `${left} / ${d.points}`;
+    ptsEl.style.color = left < 0 ? 'var(--crimson-bright)' : 'var(--amber-bright)';
+
+    document.getElementById('muster-summary').textContent =
+      `Squad: ${activeCount}/${MAX_SQUAD} · Cowering NPCs on map: ${npcCount} · Enemies: ${d.goblins} goblins`;
+    document.getElementById('deploy-btn').disabled = activeCount < 1 || left < 0;
+
+    // Roster cards
+    const rosterEl = document.getElementById('muster-roster');
+    rosterEl.innerHTML = '';
+    for (const v of VILLAGER_POOL) {
+      const isOn = playthrough.activeIds.includes(v.id);
+      const isSel = selectedMusterId === v.id;
+      const lvl = playthrough.levels[v.id] || 1;
+      const lo = getLoadout(v.id);
+      const wName = isOn ? WEAPONS[lo.weaponId]?.name : 'Cowering NPC';
+      const itName = isOn && lo.itemId !== 'none' ? ITEMS[lo.itemId]?.name : '';
+      const canActivate = !isOn && activeCount < MAX_SQUAD && left >= ACTIVATE_COST;
+
+      const card = document.createElement('div');
+      card.className = `vill-card${isOn ? ' active-unit' : ''}${isSel ? ' selected' : ''}`;
+      card.innerHTML = `
+        <div class="vill-top">
+          <div class="vill-avatar" style="background:${v.color}">${v.glyph}${lvl > 1 ? `<span class="unit-lvl">${lvl}</span>` : ''}</div>
+          <div style="min-width:0;flex:1;">
+            <div class="vill-name">${v.name}</div>
+            <div class="vill-stats">HP ${v.hp + (lvl - 1) * 2} · SPD ${Math.round(v.speed * 100)}</div>
+          </div>
+        </div>
+        <div class="vill-gear">
+          <span class="gear-pill${isOn && lo.weaponId !== 'none' ? ' equipped' : ''}">${wName}</span>
+          ${itName ? `<span class="gear-pill equipped">${itName}</span>` : ''}
+        </div>
+        <button class="vill-toggle${isOn ? ' on' : ''}" ${!isOn && !canActivate ? 'disabled' : ''}>
+          ${isOn ? 'Active · Remove' : `Activate (${ACTIVATE_COST} pts)`}
+        </button>
+      `;
+      card.addEventListener('click', (e) => {
+        if (e.target.classList.contains('vill-toggle')) return;
+        sfx.uiClick();
+        selectedMusterId = v.id;
+        renderMusterScreen();
+      });
+      card.querySelector('.vill-toggle').addEventListener('click', (e) => {
+        e.stopPropagation();
+        sfx.uiClick();
+        if (isOn) {
+          playthrough.activeIds = playthrough.activeIds.filter(id => id !== v.id);
+          playthrough.loadouts[v.id] = { weaponId: 'none', itemId: 'none' };
+        } else if (canActivate) {
+          playthrough.activeIds.push(v.id);
+          playthrough.loadouts[v.id] = { weaponId: 'none', itemId: 'none' };
+          selectedMusterId = v.id;
+        }
+        renderMusterScreen();
+      });
+      rosterEl.appendChild(card);
+    }
+
+    // Equip panel
+    const equipEl = document.getElementById('muster-equip');
+    const selV = VILLAGER_POOL.find(v => v.id === selectedMusterId);
+    if (!selV || !playthrough.activeIds.includes(selV.id)) {
+      equipEl.innerHTML = `<div class="equip-empty">Select and <strong>Activate</strong> a villager from the left to equip a weapon and item.<br><br>Any villager left inactive stays on the village map as a cowering NPC you can rescue during the battle.<br><br><span style="color:var(--amber-bright);">Tip:</span> Click <strong>Auto-Kit</strong> for a balanced squad fitting your locked ${d.label} budget.</div>`;
+      return;
+    }
+
+    const lo = getLoadout(selV.id);
+    const curW = WEAPONS[lo.weaponId] || WEAPONS.none;
+    const curI = ITEMS[lo.itemId] || ITEMS.none;
+    const skillIds = buildUnitSkills(lo);
+
+    equipEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div>
+          <div style="font-family:var(--font-serif);font-size:16px;font-weight:700;color:var(--text);">${selV.name}</div>
+          <div style="font-size:11px;color:var(--text-dim);">Villager · Lv.${playthrough.levels[selV.id] || 1} · No class lock</div>
+        </div>
+        <div class="vill-avatar" style="background:${selV.color};width:36px;height:36px;font-size:16px;">${selV.glyph}</div>
+      </div>
+      <div>
+        <div class="equip-group-title">Weapon Slot</div>
+        <div class="gear-list" id="eq-weapons"></div>
+      </div>
+      <div>
+        <div class="equip-group-title">Item Slot</div>
+        <div class="gear-list" id="eq-items"></div>
+      </div>
+      <div>
+        <div class="equip-group-title">Granted Battle Skills</div>
+        <div class="skill-preview-row" id="eq-skills"></div>
+      </div>
+    `;
+
+    const wList = equipEl.querySelector('#eq-weapons');
+    Object.values(WEAPONS).forEach(w => {
+      const chosen = lo.weaponId === w.id;
+      const diffCost = w.cost - curW.cost;
+      const canAfford = chosen || diffCost <= left;
+      const btn = document.createElement('button');
+      btn.className = `gear-opt${chosen ? ' chosen' : ''}`;
+      btn.disabled = !canAfford;
+      btn.innerHTML = `<div class="go-top"><span>${w.name}</span><span class="go-cost">${w.cost === 0 ? 'Free' : w.cost + ' pt'}</span></div><div class="go-desc">${w.desc}</div>`;
+      btn.addEventListener('click', () => {
+        sfx.uiClick();
+        lo.weaponId = w.id;
+        renderMusterScreen();
+      });
+      wList.appendChild(btn);
+    });
+
+    const iList = equipEl.querySelector('#eq-items');
+    Object.values(ITEMS).forEach(it => {
+      const chosen = lo.itemId === it.id;
+      const diffCost = it.cost - curI.cost;
+      const canAfford = chosen || diffCost <= left;
+      const btn = document.createElement('button');
+      btn.className = `gear-opt${chosen ? ' chosen' : ''}`;
+      btn.disabled = !canAfford;
+      btn.innerHTML = `<div class="go-top"><span>${it.name}</span><span class="go-cost">${it.cost === 0 ? 'Free' : it.cost + ' pt'}</span></div><div class="go-desc">${it.desc}</div>`;
+      btn.addEventListener('click', () => {
+        sfx.uiClick();
+        lo.itemId = it.id;
+        renderMusterScreen();
+      });
+      iList.appendChild(btn);
+    });
+
+    const sRow = equipEl.querySelector('#eq-skills');
+    skillIds.forEach(sid => {
+      const sk = SKILLS[sid];
+      if (!sk) return;
+      sRow.innerHTML += `<div class="skill-chip">${sk.icon} ${sk.name}<span>${sk.ap}AP</span></div>`;
+    });
+  }
+
+  function openMusterScreen() {
+    state.phase = 'muster';
+    document.getElementById('title-screen').classList.add('hidden');
+    document.getElementById('results-screen').classList.add('hidden');
+    document.getElementById('help-screen').classList.add('hidden');
+    document.getElementById('muster-screen').classList.remove('hidden');
+    renderMusterScreen();
+  }
+
+  function startNewPlaythroughFlow() {
+    playthrough = createFreshPlaythrough(playthrough.difficulty);
+    state.phase = 'title';
+    document.getElementById('results-screen').classList.add('hidden');
+    document.getElementById('help-screen').classList.add('hidden');
+    document.getElementById('muster-screen').classList.add('hidden');
+    document.getElementById('title-screen').classList.remove('hidden');
+    document.querySelectorAll('#difficulty-group .seg-btn').forEach(x => {
+      x.classList.toggle('active', x.dataset.diff === playthrough.difficulty);
+    });
+    syncDifficultyBadges();
+    resetBattle(true);
+  }
+
+  // =========================================================================
+  // 13. POINTER / TOUCH INPUT (Pan, Pinch Zoom, Hover, Two-Tap Confirm)
+  // =========================================================================
+  const pointers = new Map();
+  let isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+  function handleTileTap(tx, ty) {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    const k = `${tx},${ty}`;
+    const valid = state.selectedSkillId === 'move' ? state.reachable.has(k) : state.validTargets.has(k);
+    if (!valid) {
+      state.pendingTarget = null;
+      hidePreviewCard();
+      updateDock();
+      updateTimeline();
+      return;
+    }
+
+    // Two-tap confirm on touchscreens; direct confirm on desktop if hovering same tile
+    const alreadyPending = state.pendingTarget && state.pendingTarget.x === tx && state.pendingTarget.y === ty;
+    if (isCoarse && !alreadyPending) {
+      state.pendingTarget = { x: tx, y: ty };
+      sfx.uiClick();
+      showPreviewCard(tx, ty);
+      return;
+    }
+    executeTileAction(tx, ty);
+  }
+
+  function executeTileAction(tx, ty) {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    if (state.selectedSkillId === 'move') performMove(active, tx, ty);
+    else performSkill(active, state.selectedSkillId, tx, ty);
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      cam.dragActive = true;
+      cam.dragMoved = false;
+      cam.dragStartX = e.clientX;
+      cam.dragStartY = e.clientY;
+      cam.camStartX = cam.x;
+      cam.camStartY = cam.y;
+    } else if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      cam.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      cam.pinchZoom = cam.targetZoom;
+      cam.dragMoved = true;
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (cam.pinchDist > 0) {
+        cam.targetZoom = Math.max(0.45, Math.min(2.2, cam.pinchZoom * (d / cam.pinchDist)));
+      }
+      return;
+    }
+    if (cam.dragActive) {
+      const dx = e.clientX - cam.dragStartX;
+      const dy = e.clientY - cam.dragStartY;
+      if (Math.hypot(dx, dy) > 8) {
+        cam.dragMoved = true;
+        canvas.classList.add('dragging');
+        cam.x = cam.camStartX - dx / cam.zoom;
+        cam.y = cam.camStartY - dy / cam.zoom;
+      }
+      return;
+    }
+    // Hover preview on desktop
+    if (!isCoarse && state.phase === 'playing') {
+      const tile = screenToGrid(e.clientX, e.clientY);
+      const changed = (!tile && state.hoverTile) || (tile && (!state.hoverTile || tile.x !== state.hoverTile.x || tile.y !== state.hoverTile.y));
+      if (changed) {
+        state.hoverTile = tile;
+        if (tile && !state.pendingTarget) showPreviewCard(tile.x, tile.y);
+        else if (!state.pendingTarget) { hidePreviewCard(); updateDock(); updateTimeline(); }
+      }
+    }
+  });
+
+  function pointerEnd(e) {
+    const wasTap = cam.dragActive && !cam.dragMoved && pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      cam.dragActive = false;
+      canvas.classList.remove('dragging');
+    }
+    if (wasTap && state.phase === 'playing') {
+      const tile = screenToGrid(e.clientX, e.clientY);
+      if (tile) handleTileTap(tile.x, tile.y);
+    }
+  }
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', pointerEnd);
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    cam.targetZoom = Math.max(0.45, Math.min(2.2, cam.targetZoom * factor));
+  }, { passive: false });
+
+  // Button wiring
+  document.getElementById('view-toggle-btn').addEventListener('click', () => {
+    sfx.uiClick();
+    viewMode = viewMode === 'iso' ? '2d' : 'iso';
+    document.getElementById('view-toggle-btn').textContent = viewMode === 'iso' ? 'ISO 2.5D' : 'TOP 2D';
+    fitCamera();
+  });
+  document.getElementById('mute-btn').addEventListener('click', e => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '✕' : '♪';
+  });
+  document.getElementById('help-btn').addEventListener('click', () => {
+    document.getElementById('help-screen').classList.remove('hidden');
+  });
+  document.getElementById('close-help-btn').addEventListener('click', () => {
+    document.getElementById('help-screen').classList.add('hidden');
+  });
+  document.getElementById('remuster-from-help').addEventListener('click', () => {
+    openMusterScreen();
+  });
+  document.getElementById('new-run-from-help').addEventListener('click', () => {
+    startNewPlaythroughFlow();
+  });
+  document.getElementById('zoom-in-btn').addEventListener('click', () => {
+    cam.targetZoom = Math.min(2.2, cam.targetZoom * 1.2);
+  });
+  document.getElementById('zoom-out-btn').addEventListener('click', () => {
+    cam.targetZoom = Math.max(0.45, cam.targetZoom * 0.83);
+  });
+  document.getElementById('center-btn').addEventListener('click', () => {
+    const u = getUnitById(state.activeUnitId);
+    if (u) focusCameraOn(u.x, u.y, 1);
+  });
+  document.getElementById('end-turn-btn').addEventListener('click', () => {
+    const active = getUnitById(state.activeUnitId);
+    if (!active || active.team !== 'player' || state.phase !== 'playing') return;
+    sfx.uiClick();
+    hidePreviewCard();
+    finishUnitTurn(active);
+  });
+  document.getElementById('pv-confirm').addEventListener('click', () => {
+    const t = state.pendingTarget || state.hoverTile;
+    if (t) executeTileAction(t.x, t.y);
+  });
+  document.getElementById('pv-cancel').addEventListener('click', () => {
+    state.pendingTarget = null;
+    hidePreviewCard();
+    updateDock();
+    updateTimeline();
+  });
+
+  // Title difficulty selector (only unlocked before starting a playthrough!)
+  document.querySelectorAll('#difficulty-group .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      if (playthrough.locked) return;
+      sfx.uiClick();
+      document.querySelectorAll('#difficulty-group .seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      playthrough.difficulty = b.dataset.diff;
+      resetBattle(true);
+    });
+  });
+  document.querySelectorAll('#view-start-group .seg-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#view-start-group .seg-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      viewMode = b.dataset.view;
+      document.getElementById('view-toggle-btn').textContent = viewMode === 'iso' ? 'ISO 2.5D' : 'TOP 2D';
+      fitCamera();
+    });
+  });
+  document.getElementById('start-btn').addEventListener('click', () => {
+    sfx.ensure();
+    // Permanently lock difficulty for this playthrough!
+    playthrough = createFreshPlaythrough(playthrough.difficulty);
+    playthrough.locked = true;
+    openMusterScreen();
+  });
+  document.getElementById('auto-kit-btn').addEventListener('click', () => {
+    sfx.uiClick();
+    autoKitSquad();
+  });
+  document.getElementById('deploy-btn').addEventListener('click', () => {
+    if (playthrough.activeIds.length < 1 || remainingPoints() < 0) return;
+    sfx.ensure();
+    document.getElementById('muster-screen').classList.add('hidden');
+    resetBattle(false);
+    advanceToNextTurn();
+  });
+  document.getElementById('replay-btn').addEventListener('click', () => {
+    playthrough.raidNumber++;
+    openMusterScreen();
+  });
+  document.getElementById('new-run-btn').addEventListener('click', () => {
+    startNewPlaythroughFlow();
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    fitCamera();
+  });
+
+  // Boot!
+  resizeCanvas();
+  resetBattle(true);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

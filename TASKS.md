@@ -31,22 +31,22 @@
 
 ## Milestone 0: Project Scaffold, Tooling & CI
 
-- [ ] **T0.1 `[Easy]` Initialize Vite + TypeScript Project**
+- [x] **T0.1 `[Easy]` Initialize Vite + TypeScript Project**
   - **Deps:** None
   - **Description:** Scaffold `package.json`, `tsconfig.json` (strict mode), `vite.config.ts`, and `src/` folder layout per Section 10 of `GAME_DESIGN.md`. Keep `index.html` prototype archived under `prototype/index.html` for reference.
   - **Acceptance Criteria:** `npm run dev` and `npm run build` succeed cleanly with zero TypeScript errors.
 
-- [ ] **T0.2 `[Easy]` Configure Linting, Formatting & Unit Test Runner**
+- [x] **T0.2 `[Easy]` Configure Linting, Formatting & Unit Test Runner**
   - **Deps:** `T0.1`
   - **Description:** Set up Vitest (for pure `src/core/` logic tests), ESLint, and Prettier with npm scripts (`test`, `lint`, `typecheck`).
   - **Acceptance Criteria:** `npm test`, `npm run lint`, and `npm run typecheck` run and pass on a sample unit test.
 
-- [ ] **T0.3 `[Easy]` GitHub Actions CI Workflow**
+- [x] **T0.3 `[Easy]` GitHub Actions CI Workflow**
   - **Deps:** `T0.2`
   - **Description:** Add `.github/workflows/ci.yml` to run typecheck, lint, unit tests, and production Vite build on every push and PR to `main`.
   - **Acceptance Criteria:** Workflow file passes validation and runs green on GitHub.
 
-- [ ] **T0.4 `[Medium]` Core Domain Types & Shared Interfaces (`src/core/types.ts`)**
+- [x] **T0.4 `[Medium]` Core Domain Types & Shared Interfaces (`src/core/types.ts`)**
   - **Deps:** `T0.1`
   - **Description:** Define canonical TypeScript types for `GameMode` (`'story' | 'endless'`), `Difficulty`, `Unit`, `Hero`, `Enemy`, `Tile`, `MapState`, `TimelineEntry`, `EquipmentSlot` (Weapon/Armor/Trinket/Consumable), `SkillTree`, `VillageState`, `BuildingId`, `ExpeditionState`, and `SaveFile`.
   - **Acceptance Criteria:** All core modules can import from `src/core/types.ts` with strict typing and zero `any` leaks.
