@@ -1,1 +1,335 @@
-assign tasks here
+# Havenlite (Miasma Hold) — Task Breakdown
+
+> **Source of Truth:** [`GAME_DESIGN.md`](./GAME_DESIGN.md)  
+> **Execution Style:** Solo developer + AI coding assistants (PR-sized, self-contained tasks)
+
+---
+
+## Difficulty Legend
+
+| Tag | Scope & Calibration |
+| --- | --- |
+| **Easy** | Isolated data definitions, UI components, configuration, or straightforward helper modules. Low risk, minimal cross-system coupling. Ideal for quick PRs or lighter AI passes. |
+| **Medium** | Single-system game logic, state management, UI flows, or renderer features with clear interfaces and unit tests. |
+| **Hard** | Core simulation engines, procedural generation, tactical AI, isometric pixel-art rendering pipeline, or native Android/Capacitor packaging. |
+
+## Milestone Overview
+
+| Milestone | Focus | Easy | Medium | Hard | Total |
+| --- | --- | :---: | :---: | :---: | :---: |
+| **M0** | Project Scaffold, Tooling & CI | 3 | 1 | 0 | **4** |
+| **M1** | Core Tactical Engine (100-AP Timeline, Grid, Combat) | 1 | 4 | 4 | **9** |
+| **M2** | Isometric 2.5D Pixel-Art Renderer & Input | 2 | 3 | 2 | **7** |
+| **M3** | Intro Mission, Difficulty Lock & Muster Flow | 2 | 3 | 0 | **5** |
+| **M4** | Classless Skill Trees, Races, Gear & Loot | 3 | 4 | 1 | **8** |
+| **M5** | Endless Procedural Dungeon, Enemies & Bosses | 2 | 3 | 3 | **8** |
+| **M6** | Village Hub, 8 Buildings, Retirement & Miasma Raids | 2 | 4 | 1 | **7** |
+| **M7** | Saves, Audio, Android (Capacitor) & Release Polish | 2 | 3 | 2 | **7** |
+| **Total** | | **17** | **25** | **13** | **55** |
+
+---
+
+## Milestone 0: Project Scaffold, Tooling & CI
+
+- [ ] **T0.1 `[Easy]` Initialize Vite + TypeScript Project**
+  - **Deps:** None
+  - **Description:** Scaffold `package.json`, `tsconfig.json` (strict mode), `vite.config.ts`, and `src/` folder layout per Section 10 of `GAME_DESIGN.md`. Keep `index.html` prototype archived under `prototype/index.html` for reference.
+  - **Acceptance Criteria:** `npm run dev` and `npm run build` succeed cleanly with zero TypeScript errors.
+
+- [ ] **T0.2 `[Easy]` Configure Linting, Formatting & Unit Test Runner**
+  - **Deps:** `T0.1`
+  - **Description:** Set up Vitest (for pure `src/core/` logic tests), ESLint, and Prettier with npm scripts (`test`, `lint`, `typecheck`).
+  - **Acceptance Criteria:** `npm test`, `npm run lint`, and `npm run typecheck` run and pass on a sample unit test.
+
+- [ ] **T0.3 `[Easy]` GitHub Actions CI Workflow**
+  - **Deps:** `T0.2`
+  - **Description:** Add `.github/workflows/ci.yml` to run typecheck, lint, unit tests, and production Vite build on every push and PR to `main`.
+  - **Acceptance Criteria:** Workflow file passes validation and runs green on GitHub.
+
+- [ ] **T0.4 `[Medium]` Core Domain Types & Shared Interfaces (`src/core/types.ts`)**
+  - **Deps:** `T0.1`
+  - **Description:** Define canonical TypeScript types for `Difficulty`, `Unit`, `Hero`, `Enemy`, `Tile`, `MapState`, `TimelineEntry`, `EquipmentSlot` (Weapon/Armor/Trinket/Consumable), `SkillTree`, `VillageState`, `BuildingId`, `ExpeditionState`, and `SaveFile`.
+  - **Acceptance Criteria:** All core modules can import from `src/core/types.ts` with strict typing and zero `any` leaks.
+
+---
+
+## Milestone 1: Core Tactical Engine (`src/core/`)
+
+- [ ] **T1.1 `[Easy]` Seeded PRNG Utility (`src/core/rng.ts`)**
+  - **Deps:** `T0.1`
+  - **Description:** Implement a deterministic seeded PRNG (e.g., Mulberry32) so procedural dungeons, loot rolls, and combat tests are reproducible and testable.
+  - **Acceptance Criteria:** Unit tests confirm identical sequences from the same seed and state serialization for Ironman saves.
+
+- [ ] **T1.2 `[Medium]` Grid, Movement & A* Pathfinding (`src/core/grid.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Implement grid bounds, walkability, movement cost per tile (scaled to 100-AP economy), A* pathfinding, and reachable-tile BFS within a given AP budget.
+  - **Acceptance Criteria:** Unit tests cover obstacles, unit blocking, exact AP path costs, and unreachable targets.
+
+- [ ] **T1.3 `[Medium]` Line of Sight, Cover & Miasma Tiles (`src/core/los.ts`)**
+  - **Deps:** `T1.2`
+  - **Description:** Implement Bresenham/supercover LOS, directional half/full cover calculation between attacker and defender, and miasma tile hazard damage/debuff ticks.
+  - **Acceptance Criteria:** Unit tests verify cover mitigation from all 4 cardinal directions, wall blocking, and miasma turn-end triggers.
+
+- [ ] **T1.4 `[Hard]` Fog of War & Vision System (`src/core/fog.ts`)**
+  - **Deps:** `T1.3`
+  - **Description:** Implement per-tile visibility states (`unseen`, `explored`, `visible`) computed from squad vision radii and LOS, dynamically updating on every step of movement.
+  - **Acceptance Criteria:** Enemies and traps in `unseen`/`explored` tiles remain hidden; moving into LOS reveals rooms/corridors and can interrupt movement if a new enemy is spotted.
+
+- [ ] **T1.5 `[Hard]` 100-AP Timeline & Burst Engine (`src/core/timeline.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Implement the Othercide-style 100-AP timeline: per-unit speed/initiative, AP cap (100), Burst threshold (e.g., >50 AP adds Burst CT delay), turn advancement, and a pure `previewTimelineAfterAction(state, apCost)` helper for UI ghost previews.
+  - **Acceptance Criteria:** Unit tests verify turn ordering, tie-breaking, Burst delay math, and accurate ghost-preview projections without mutating state.
+
+- [ ] **T1.6 `[Hard]` Reaction / Overwatch Interrupt System (`src/core/reactions.ts`)**
+  - **Deps:** `T1.4`, `T1.5`
+  - **Description:** Implement Othercide-style Reaction/Overwatch stances that arm on a unit's turn, watch for trigger conditions (enemy enters range, enemy attacks ally, enemy moves), interrupt mid-action, resolve effect, and expire on the unit's next turn.
+  - **Acceptance Criteria:** Unit tests verify movement interruption, attack interruption, AP/stance consumption, and clean expiry.
+
+- [ ] **T1.7 `[Medium]` Combat Action Resolution & Status Effects (`src/core/combat.ts`)**
+  - **Deps:** `T1.3`, `T1.5`, `T1.6`
+  - **Description:** Resolve melee/ranged/magic attacks, hit/crit/evade rolls, cover modifiers, status effects (poison, miasma burn, guard, smoke evade, stun), force-drop skills, and unit incapacitation/death.
+  - **Acceptance Criteria:** Deterministic unit tests verify damage formulas, status durations, and death/downed state transitions.
+
+- [ ] **T1.8 `[Medium]` Abduction, Carry, Rescue & Gear Recovery Mechanics (`src/core/objectives.ts`)**
+  - **Deps:** `T1.7`
+  - **Description:** Implement goblin pick-up/carry/escape logic for the intro fight, cowering NPC "Send Safe" (1-action trigger to flee toward village wall), and dungeon fallen-hero gear drop tiles that surviving teammates can pick up (respecting carry capacity).
+  - **Acceptance Criteria:** Unit tests verify abduction/force-drop, NPC escape completion, and fallen-hero gear recovery.
+
+- [ ] **T1.9 `[Hard]` Tactical AI Controller (`src/core/ai.ts`)**
+  - **Deps:** `T1.2`, `T1.3`, `T1.7`, `T1.8`
+  - **Description:** Build role-based enemy AI supporting Snatcher/Abductor, Ranged/Slinger, Brute/Frontliner, Caster, and **Intelligent Leader + Minion** coordination (leaders buff/direct weaker minions; monsters respect cover, LOS, and 100-AP Burst tradeoffs).
+  - **Acceptance Criteria:** AI never hangs or emits illegal moves; unit tests cover abductor behavior, ranged cover-seeking, and leader/minion priority.
+
+---
+
+## Milestone 2: Isometric 2.5D Pixel-Art Renderer & Input
+
+- [ ] **T2.1 `[Easy]` Pixel-Art Asset Pipeline & Atlas Manifest (`src/render/assets.ts`)**
+  - **Deps:** `T0.1`
+  - **Description:** Define sprite sheet / tileset loading, crisp nearest-neighbor (`imageSmoothingEnabled = false`) rendering conventions, and a typed asset manifest with placeholder pixel-art sprites so gameplay development isn't blocked on final art.
+  - **Acceptance Criteria:** Loader preloads PNG sprite sheets and falls back cleanly to crisp placeholder pixel tiles if an asset is missing.
+
+- [ ] **T2.2 `[Hard]` Isometric 2.5D Projection, Camera & Depth-Sorted Renderer (`src/render/isoRenderer.ts`)**
+  - **Deps:** `T1.2`, `T2.1`
+  - **Description:** Build the Isometric 2.5D Canvas renderer: world↔screen coordinate math, painter's-algorithm depth sorting `(x + y)` for tiles/walls/props/units, camera pan/zoom with HUD-safe fit padding, and crisp pixel-art scaling across desktop and mobile DPRs.
+  - **Acceptance Criteria:** 60fps smooth pan/zoom, zero z-fighting between units and walls/cottages, and accurate tile picking under cursor/touch.
+
+- [ ] **T2.3 `[Medium]` Tactical Overlays, Fog of War & Path/LOS Previews (`src/render/overlays.ts`)**
+  - **Deps:** `T1.4`, `T2.2`
+  - **Description:** Render reachable movement diamonds (normal AP vs. Burst AP color-coding), A* path previews, cover shield icons, attack range & LOS indicators, Overwatch threat zones, miasma particle haze, and Fog of War shrouds.
+  - **Acceptance Criteria:** Overlays remain high-contrast and legible on small mobile screens.
+
+- [ ] **T2.4 `[Medium]` Unit Animations, Floating Combat Text & VFX (`src/render/vfx.ts`)**
+  - **Deps:** `T2.2`
+  - **Description:** Implement sprite idle/move/attack/hit/downed states, projectile arcs, damage/heal/status floating numbers, Reaction trigger flashes, and hit-stop/screen-shake micro-juice.
+  - **Acceptance Criteria:** Visual animations queue cleanly with combat actions and never desync from core state.
+
+- [ ] **T2.5 `[Hard]` Unified Touch & Mouse/Keyboard Input Controller (`src/input/controller.ts`)**
+  - **Deps:** `T2.2`
+  - **Description:** Implement desktop mouse (hover preview, click to act, drag-pan, wheel-zoom, keyboard hotkeys) and mobile touch (two-tap confirm for move/attack, pinch-to-zoom, single-finger drag-pan, tap-to-inspect).
+  - **Acceptance Criteria:** Both desktop and mobile touch workflows are tested in browser DevTools mobile emulation with zero stuck taps or accidental moves.
+
+- [ ] **T2.6 `[Easy]` Combat HUD & Action Dock (`src/ui/combatHud.ts`)**
+  - **Deps:** `T0.4`, `T2.5`
+  - **Description:** Build responsive bottom skill/action bar (showing AP cost + Burst warning), selected unit card, locked difficulty badge (`🔒`), end-turn button, and inspect tooltip.
+  - **Acceptance Criteria:** HUD never overlaps critical map controls and adapts cleanly to portrait/landscape mobile and desktop viewports.
+
+- [ ] **T2.7 `[Medium]` Timeline Bar with Live Ghost Preview (`src/ui/timelineBar.ts`)**
+  - **Deps:** `T1.5`, `T2.6`
+  - **Description:** Render the top Othercide-style timeline showing unit portraits ordered by next turn CT, active Overwatch/Reaction icons, and a live ghost marker showing where the active unit will land on hover/preview.
+  - **Acceptance Criteria:** Hovering any move tile or skill immediately updates the ghost position and Burst indicator.
+
+---
+
+## Milestone 3: Intro Mission, Difficulty Lock & Muster Flow
+
+- [ ] **T3.1 `[Easy]` Difficulty & Permanent Lock System (`src/core/difficulty.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Implement Easy / Normal / Hard presets (starting muster points, intro enemy count, dungeon scaling multipliers) with immutable playthrough lock enforced at creation and displayed across HUD/modals.
+  - **Acceptance Criteria:** Difficulty cannot be changed once a playthrough starts; Normal budget cleanly funds 4 villagers + 1 weapon + 1 item each.
+
+- [ ] **T3.2 `[Easy]` Intro Village Map & Starting Roster Data (`src/data/introVillage.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Port the Oakhaven village map layout, escape tiles, cowering NPC positions, and 8 starting villagers into clean typed data modules.
+  - **Acceptance Criteria:** Map loads cleanly in the new Isometric 2.5D renderer with zero obstructed NPCs or blocked paths.
+
+- [ ] **T3.3 `[Medium]` Intro Muster & Loadout Screen (`src/ui/musterScreen.ts`)**
+  - **Deps:** `T3.1`, `T3.2`
+  - **Description:** Build the difficulty-select → character-muster screen where players spend starting Muster Points to activate 1–4 villagers and equip starter weapon/item loadouts (plus Auto-Kit button). Unactivated villagers spawn as cowering NPCs.
+  - **Acceptance Criteria:** Budget math updates live, prevents overspending, and passes the exact squad + NPC roster into the intro battle.
+
+- [ ] **T3.4 `[Medium]` Intro Battle Victory/Loss & Starting Village Bonus (`src/core/introFlow.ts`)**
+  - **Deps:** `T1.8`, `T3.3`
+  - **Description:** Handle intro fight completion: tally surviving playable villagers and rescued NPCs, compute the permanent starting village bonus, and transition seamlessly into the Village Hub.
+  - **Acceptance Criteria:** Surviving villagers directly convert into starting resources/bonuses; villager death/abduction rules apply only to the intro battle.
+
+- [ ] **T3.5 `[Medium]` Title Screen & 3-Slot Playthrough Selector (`src/ui/titleScreen.ts`)**
+  - **Deps:** `T3.1`, `T3.3`
+  - **Description:** Build the main title screen with 3 playthrough slots showing locked difficulty, deepest floor reached, village summary, and New / Continue / Delete actions.
+  - **Acceptance Criteria:** Players can manage up to 3 independent playthroughs cleanly.
+
+---
+
+## Milestone 4: Classless Skill Trees, Races, Gear & Loot
+
+- [ ] **T4.1 `[Easy]` Equipment & Item Catalog (`src/data/items.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Define Weapons, Armor, Trinkets, Consumables, and Magic Scrolls across starter/crafted tiers and superior dungeon-only rare/boss drop tables. Enforce the rule that Smithy-crafted gear never beats top dungeon drops.
+  - **Acceptance Criteria:** Every weapon/item links to its corresponding skill tree ID and 100-AP skill definitions.
+
+- [ ] **T4.2 `[Easy]` Hero Races & Racial Skill Tree Options (`src/data/races.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Define starting Human villagers plus Guildhall-unlockable fantasy races, each with baseline stat affinities and unique race-gated node options inside skill trees.
+  - **Acceptance Criteria:** Race data cleanly integrates with skill tree node visibility and prerequisites.
+
+- [ ] **T4.3 `[Easy]` Skill Tree Data Definitions (`src/data/skillTrees.ts`)**
+  - **Deps:** `T4.1`, `T4.2`
+  - **Description:** Author structured node graphs for: (1) Always-open Stat nodes, (2) Per-item-type skill trees (including Reaction/Overwatch skills), and (3) Per-magic-type skill trees (with race-specific branch options).
+  - **Acceptance Criteria:** Graph validator unit test confirms no orphan nodes, cyclic prerequisites, or broken IDs.
+
+- [ ] **T4.4 `[Hard]` Classless Skill Tree Engine & Unlock Rules (`src/core/progression.ts`)**
+  - **Deps:** `T4.3`
+  - **Description:** Implement XP/leveling, skill point allocation, always-open Stat nodes, battle-use unlock tracking for item trees, magic scroll unlock tracking (gated by Magic Tower), Training Yard 5-point retirement bypass, and race-specific node checks.
+  - **Acceptance Criteria:** Unit tests verify: (a) stats open at Level 0, (b) item tree stays locked until used in combat unless unlocked in Training Yard, (c) scroll unlocks magic tree, (d) racial nodes only unlock for matching races.
+
+- [ ] **T4.5 `[Medium]` Village-Only Equipment & Inventory Manager (`src/core/inventory.ts`)**
+  - **Deps:** `T4.1`
+  - **Description:** Manage the 4 equipment slots (Weapon, Armor, Trinket, Consumable), village stash, expedition loot bag, and carry capacity limits (expanded by Workshop carts/backpacks). Enforce village-only gear swapping.
+  - **Acceptance Criteria:** Unit tests confirm mid-dungeon stash swaps are blocked, while picking up loot/fallen-ally gear respects carry capacity.
+
+- [ ] **T4.6 `[Medium]` Loot Generation, Chests & Boss Drop Tables (`src/core/loot.ts`)**
+  - **Deps:** `T1.1`, `T4.1`
+  - **Description:** Generate depth-scaled gold, crafting materials, magic scrolls, and rare/boss gear drops with rarity tiers/affixes that outscale Smithy gear.
+  - **Acceptance Criteria:** Deeper floors produce statistically better loot; boss kills guarantee high-tier drops.
+
+- [ ] **T4.7 `[Medium]` Skill Tree Viewer & Allocation UI (`src/ui/skillTreeUi.ts`)**
+  - **Deps:** `T4.4`
+  - **Description:** Build an interactive mobile-friendly skill tree UI showing open Stat nodes, locked/unlocked Item & Magic trees, Training Yard mastery badges, and highlighted Race-specific nodes.
+  - **Acceptance Criteria:** Players can inspect locked unlock conditions ("Use in battle or retire a hero with 5 pts to Training Yard") and spend skill points smoothly.
+
+- [ ] **T4.8 `[Medium]` Hero Sheet & Village Loadout UI (`src/ui/loadoutUi.ts`)**
+  - **Deps:** `T4.5`, `T4.7`
+  - **Description:** Build the village hero roster & 4-slot equipment screen showing resulting active skills, AP costs, carry weight, and hero stats before embarking on an expedition.
+  - **Acceptance Criteria:** Equipping/unequipping items updates displayed active skills and AP costs immediately.
+
+---
+
+## Milestone 5: Endless Procedural Dungeon, Enemies & Bosses
+
+- [ ] **T5.1 `[Easy]` Depth-Banded Enemy & Boss Catalog (`src/data/enemies.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Define depth-banded monster families (e.g., Goblins → Undead/Blighted → Cultists → Miasma Horrors), Intelligent Leader + Minion pairing rules, and milestone Bosses (every 5–7 floors) with unique mechanics.
+  - **Acceptance Criteria:** Every enemy has 100-AP stats, AI role, loot table, and depth band configured.
+
+- [ ] **T5.2 `[Easy]` Interactive Dungeon Objects Catalog (`src/data/dungeonObjects.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Define Loot Chests, Traps (spike, miasma snare, alarm), Shrines (risk/reward buffs or heals), and Miasma Vents (periodic hazard emitters that can be sealed/triggered).
+  - **Acceptance Criteria:** All object types specify AP interaction cost, visibility in Fog of War, and effect payloads.
+
+- [ ] **T5.3 `[Hard]` Fully Procedural Dungeon Floor Generator (`src/core/procgen.ts`)**
+  - **Deps:** `T1.1`, `T1.2`, `T5.1`, `T5.2`
+  - **Description:** Generate playable tactical grids from scratch per floor: connected rooms & corridors, tactical cover placement, miasma pockets, interactive objects, spawn/extraction zones, stairs down, and guaranteed path connectivity.
+  - **Acceptance Criteria:** Fuzz test across 500 random seeds verifies 100% connectivity from entry to stairs/extraction, valid cover density, and zero stuck spawns.
+
+- [ ] **T5.4 `[Medium]` Interactive Object Resolution & Traps (`src/core/interactions.ts`)**
+  - **Deps:** `T1.7`, `T5.2`, `T5.3`
+  - **Description:** Wire chest looting, trap triggering/disarming, shrine activation, and miasma vent behavior into combat turns and Fog of War.
+  - **Acceptance Criteria:** Unit tests verify trap triggers on movement, chest loot additions to carry bag, and vent miasma spread.
+
+- [ ] **T5.5 `[Hard]` Encounter Spawner & Leader/Minion Squad Builder (`src/core/encounters.ts`)**
+  - **Deps:** `T1.1`, `T5.1`, `T5.3`
+  - **Description:** Populate procedural floors with depth-appropriate enemy pods, pairing stronger intelligent leaders with weaker minions, and generating dedicated Boss arenas every 5–7 floors.
+  - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors.
+
+- [ ] **T5.6 `[Hard]` Push-Your-Luck Expedition & Extraction Flow (`src/core/expedition.ts`)**
+  - **Deps:** `T4.5`, `T5.3`, `T5.5`
+  - **Description:** Manage multi-floor delves: food supply consumption (from Granary) per floor, descend-vs-extract choice at floor end, checkpoint unlocking, permanent death of fallen heroes, and extraction rule (only surviving heroes bring loot home).
+  - **Acceptance Criteria:** Unit tests verify food exhaustion penalties, total wipe losing all expedition loot, and partial survival extracting only surviving heroes' carried loot.
+
+- [ ] **T5.7 `[Medium]` Expedition HUD, Loot Bag & Floor Transition UI (`src/ui/expeditionUi.ts`)**
+  - **Deps:** `T5.6`
+  - **Description:** Build food/supply meter, current floor indicator, loot bag capacity bar, and the between-floor modal ("Descend Deeper" vs. "Extract to Village" + checkpoint selection at delve start).
+  - **Acceptance Criteria:** Players clearly see remaining food, carry capacity, and risk/reward before descending.
+
+- [ ] **T5.8 `[Medium]` Boss Encounter UI & Telegraphing (`src/ui/bossUi.ts`)**
+  - **Deps:** `T2.7`, `T5.5`
+  - **Description:** Add boss health bar, phase indicators, and clear ground/timeline telegraphs for boss special abilities.
+  - **Acceptance Criteria:** Boss telegraphs are unmistakable on both desktop and mobile screens.
+
+---
+
+## Milestone 6: Village Hub, 8 Buildings, Retirement & Miasma Raids
+
+- [ ] **T6.1 `[Easy]` Village Building Upgrade Data (`src/data/buildings.ts`)**
+  - **Deps:** `T0.4`
+  - **Description:** Define upgrade tiers, gold/material costs, and effects for all 8 buildings: **Smithy**, **Barracks**, **Training Yard**, **Apothecary**, **Magic Tower**, **Guildhall**, **Workshop**, and **Granary** (plus dungeon shortcut checkpoints).
+  - **Acceptance Criteria:** All 8 buildings have balanced multi-tier progression tables.
+
+- [ ] **T6.2 `[Medium]` Village Simulation, Crafting & Recruitment (`src/core/village.ts`)**
+  - **Deps:** `T4.1`, `T4.2`, `T6.1`
+  - **Description:** Implement building upgrades, Smithy gear crafting (with rare materials, capped below dungeon drops), Apothecary consumable crafting, Workshop carry-capacity upgrades, Granary food supply upgrades, and Guildhall race unlocks + Level-0 hero recruitment (boosted by Barracks starting level).
+  - **Acceptance Criteria:** Unit tests verify crafting costs, building unlocks, and starting-level scaling for new recruits.
+
+- [ ] **T6.3 `[Medium]` Hero Retirement System (Barracks & Training Yard) (`src/core/retirement.ts`)**
+  - **Deps:** `T4.4`, `T6.2`
+  - **Description:** Implement retiring surviving heroes to either the **Barracks** (permanently raising new recruit starting level) or the **Training Yard** (permanently unlocking an item skill tree if the hero has 5+ points in it).
+  - **Acceptance Criteria:** Retiring removes the hero from the active roster, applies the permanent village bonus, and logs the retired hero in a village memorial/hall.
+
+- [ ] **T6.4 `[Hard]` Miasma Pressure Clock & Periodic Village Raids (`src/core/miasmaClock.ts`)**
+  - **Deps:** `T3.2`, `T5.5`, `T6.2`
+  - **Description:** Track the rising Miasma Pressure meter across village turns/expeditions; delving reduces pressure, while hitting 100% triggers a **Village Defense Raid** on the village map with depth-scaled enemies.
+  - **Acceptance Criteria:** Delving reliably pushes back the meter; triggering a raid launches a playable village defense mission and resets pressure upon victory.
+
+- [ ] **T6.5 `[Medium]` Village Hub Screen & Building Navigation UI (`src/ui/villageHub.ts`)**
+  - **Deps:** `T6.2`, `T6.4`
+  - **Description:** Build the interactive pixel-art Village Hub showing all 8 buildings, Miasma Pressure gauge, current gold/materials, roster summary, and "Launch Expedition" entry point.
+  - **Acceptance Criteria:** Every building opens its dedicated modal/panel cleanly on mobile and desktop.
+
+- [ ] **T6.6 `[Medium]` Building Panels (Smithy, Apothecary, Guildhall, Barracks, Training Yard) (`src/ui/buildingPanels.ts`)**
+  - **Deps:** `T6.3`, `T6.5`
+  - **Description:** Implement interactive UI panels for crafting, upgrading buildings, recruiting unlocked races, and retiring eligible heroes to the Barracks or Training Yard.
+  - **Acceptance Criteria:** Eligibility checks (e.g., 5+ skill tree points for Training Yard) are clearly communicated in the UI.
+
+- [ ] **T6.7 `[Easy]` Expedition Debrief & Hero Memorial Screen (`src/ui/debriefUi.ts`)**
+  - **Deps:** `T5.6`, `T6.3`
+  - **Description:** Display post-expedition loot extracted, XP/level-ups, fallen heroes, recovered gear, and quick prompts to retire veteran heroes or head to the Village Hub.
+  - **Acceptance Criteria:** Debrief accurately reflects surviving vs. fallen outcomes and transitions cleanly back to the village.
+
+---
+
+## Milestone 7: Saves, Audio, Android (Capacitor) & Release Polish
+
+- [ ] **T7.1 `[Hard]` Ironman Auto-Save Engine & Platform Storage (`src/storage/saveManager.ts`)**
+  - **Deps:** `T0.4`, `T5.6`, `T6.2`
+  - **Description:** Implement schema-versioned serialization for 3 Ironman playthrough slots with auto-save after every combat turn and village action, backed by `IndexedDB` (web) and **Capacitor Filesystem** (Android), plus JSON export/import.
+  - **Acceptance Criteria:** Reloading mid-combat or mid-village restores exact state (including RNG seed, Fog of War, timeline, and locked difficulty); JSON round-trip passes unit tests.
+
+- [ ] **T7.2 `[Medium]` Audio Engine, Chiptune Music & Pixel SFX (`src/audio/audioManager.ts`)**
+  - **Deps:** `T0.1`
+  - **Description:** Build Web Audio / HTMLAudio manager supporting seamless looping chiptune tracks (Village, Dungeon, Boss, Raid), crisp pixel SFX triggers, mobile audio-unlock on first gesture, and independent Music/SFX volume sliders.
+  - **Acceptance Criteria:** Audio respects mute/volume settings persisted across sessions and never throws autoplay errors on Android/mobile browsers.
+
+- [ ] **T7.3 `[Easy]` Settings, Audio & Save Export/Import Modal (`src/ui/settingsUi.ts`)**
+  - **Deps:** `T7.1`, `T7.2`
+  - **Description:** Add accessible settings drawer for Music/SFX volumes, combat animation speed, touch confirm toggle, and JSON save export/import.
+  - **Acceptance Criteria:** Settings persist immediately and apply live without reloading.
+
+- [ ] **T7.4 `[Easy]` Pixel-Art Asset Integration Pass (`assets/`)**
+  - **Deps:** `T2.1`, `T5.1`, `T6.5`
+  - **Description:** Replace placeholder sprites with final isometric 2.5D pixel-art tilesets, hero/race sprites, enemy/boss sprites, dungeon props, and UI icons, verifying atlas alignment and crisp scaling.
+  - **Acceptance Criteria:** Zero missing textures or blurry scaling artifacts on 1x, 2x, and 3x DPR screens.
+
+- [ ] **T7.5 `[Hard]` Capacitor Android Setup, Build & Mobile QA (`android/`)**
+  - **Deps:** `T2.5`, `T7.1`, `T7.2`
+  - **Description:** Configure `@capacitor/core`, `@capacitor/android`, `@capacitor/filesystem`, Android app icon/splash, fullscreen/safe-area insets, back-button handling, and signed release APK/AAB build pipeline.
+  - **Acceptance Criteria:** Release APK/AAB builds cleanly and runs smoothly on an Android device/emulator with working Ironman saves and touch controls.
+
+- [ ] **T7.6 `[Medium]` End-to-End Automated Smoke & Regression Suite (`tests/e2e/`)**
+  - **Deps:** `T3.4`, `T5.6`, `T6.4`, `T7.1`
+  - **Description:** Add Playwright E2E tests covering: new playthrough difficulty lock → intro muster & battle → village upgrade → dungeon delve & extraction → mid-turn reload Ironman resume.
+  - **Acceptance Criteria:** E2E suite passes headlessly in CI with zero console errors.
+
+- [ ] **T7.7 `[Medium]` Balance Tuning, Onboarding Tooltips & Release Polish**
+  - **Deps:** `T7.4`, `T7.5`, `T7.6`
+  - **Description:** Tune 100-AP costs, Burst penalty, Easy/Normal/Hard curves, Granary food burn, Miasma pressure rate, and add lightweight first-time contextual tooltips (timeline, Burst, abduction, Training Yard retirement).
+  - **Acceptance Criteria:** Playtest through intro battle + 2 dungeon delves + 1 boss + 1 village raid completes smoothly with no softlocks or economy dead-ends.
