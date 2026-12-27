@@ -30,13 +30,17 @@
 ## 3. Art Direction (Locked — Round 1)
 
 - **Visual Style:** **Pixel art** (custom sprites, tilesets, UI elements, and effects).
-- **Viewpoint:** Prototype supports toggling between top-down 2D and isometric 2.5D *(final-build decision on keeping both viewpoints vs. committing to one for pixel-art production to be locked in Round 4)*.
+- **Viewpoint:** **Isometric 2.5D only** (locked in Round 4; drops the prototype's Top-Down 2D toggle to keep custom pixel-art asset production focused).
 
 ---
 
-## 4. Game Scope & Structure (Locked — Round 1)
+## 4. Game Modes, Length & Structure (Locked)
 
-- **Structure:** **Endless / Roguelite** — no fixed campaign ending; players push deeper into the endless dungeon and build up their village indefinitely.
+- **Game Modes:**
+  - **Story Mode:** Roguelite progression with a defined victory endpoint determined by difficulty:
+    - **Easy:** Ends after completing **Dungeon Level 50**.
+    - **Normal & Hard:** Ends after completing **Dungeon Level 100**.
+  - **Endless Mode:** No fixed ending; players push deeper into the dungeon and build up their village indefinitely.
 - **Difficulty Lock:** Easy / Normal / Hard selected at playthrough start and permanent for that playthrough.
 
 ---
@@ -48,7 +52,7 @@
   - Villager death/abduction only occurs in this opening fight.
   - Surviving villagers grant a small starting bonus to the village.
 - **Core Loop (Push-Your-Luck Dungeon Expeditions):**
-  - Players send squads (1–4 heroes) on expeditions into the endless dungeon to gather resources for upgrading the village.
+  - Players send squads (1–4 heroes) on expeditions into the dungeon to gather resources for upgrading the village.
   - Deeper dungeon levels yield better resources, but encounters scale up in difficulty.
   - **Extraction Rule:** Only surviving heroes carry loot back to the village.
 - **Hero Permadeath & Recruitment:**
@@ -74,8 +78,8 @@
 - **Economy & Currencies (Hybrid):**
   - **Muster Points** are used exclusively for the opening village defense fight (activating starting villagers and equipping their initial gear).
   - After the intro fight, dungeon expeditions yield **materials & gold** spent on crafting gear and upgrading village buildings.
-- **Dungeon Structure (One Endless Dungeon):**
-  - A single giant endless dungeon below/beside the village.
+- **Dungeon Structure (One Giant Dungeon):**
+  - A single giant dungeon below/beside the village (capped at Floor 50 on Easy or Floor 100 on Normal/Hard in **Story Mode**, or uncapped in **Endless Mode**).
   - Players push deeper floor by floor, unlocking **shortcuts / checkpoints** via town upgrades so future squads don't always have to restart from Floor 1.
 - **Miasma Pressure & Periodic Raids:**
   - A **Miasma Pressure meter** rises over time and triggers a **village defense raid** unless pushed back by delving into the dungeon.
