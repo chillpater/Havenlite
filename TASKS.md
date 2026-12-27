@@ -77,18 +77,18 @@
 
 - [ ] **T1.5 `[Hard]` 100-AP Timeline & Burst Engine (`src/core/timeline.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Implement the Othercide-style 100-AP timeline: per-unit speed/initiative, AP cap (100), Burst threshold (e.g., >50 AP adds Burst CT delay), turn advancement, and a pure `previewTimelineAfterAction(state, apCost)` helper for UI ghost previews.
-  - **Acceptance Criteria:** Unit tests verify turn ordering, tie-breaking, Burst delay math, and accurate ghost-preview projections without mutating state.
+  - **Description:** Implement the Othercide-style 100-AP timeline: 100 max AP per turn, linear CT delay equal to AP spent (`CT += apSpent`), flat **`+35 CT` Burst penalty** when spending `>50 AP`, turn advancement, and a pure `previewTimelineAfterAction(state, apCost)` helper for UI ghost previews.
+  - **Acceptance Criteria:** Unit tests verify turn ordering, tie-breaking, exact linear + `+35 CT` Burst math, and accurate ghost-preview projections without mutating state.
 
 - [ ] **T1.6 `[Hard]` Reaction / Overwatch Interrupt System (`src/core/reactions.ts`)**
   - **Deps:** `T1.4`, `T1.5`
   - **Description:** Implement Othercide-style Reaction/Overwatch stances that arm on a unit's turn, watch for trigger conditions (enemy enters range, enemy attacks ally, enemy moves), interrupt mid-action, resolve effect, and expire on the unit's next turn.
   - **Acceptance Criteria:** Unit tests verify movement interruption, attack interruption, AP/stance consumption, and clean expiry.
 
-- [ ] **T1.7 `[Medium]` Combat Action Resolution & Status Effects (`src/core/combat.ts`)**
+- [ ] **T1.7 `[Medium]` Combat Action Resolution, Spells, Summons & Status Effects (`src/core/combat.ts`)**
   - **Deps:** `T1.3`, `T1.5`, `T1.6`
-  - **Description:** Resolve melee/ranged/magic attacks, hit/crit/evade rolls, cover modifiers, status effects (poison, miasma burn, guard, smoke evade, stun), force-drop skills, and unit incapacitation/death.
-  - **Acceptance Criteria:** Deterministic unit tests verify damage formulas, status durations, and death/downed state transitions.
+  - **Description:** Resolve melee/ranged attacks, AP+cooldown magic spells (no Mana bar), Elf **Animal Summoning** (player-controlled summon on the 100-AP timeline, max 1 per caster, scaling with Intellect & node rank), hit/crit/evade rolls, cover modifiers, status effects, force-drop skills, and unit incapacitation/death.
+  - **Acceptance Criteria:** Deterministic unit tests verify damage formulas, spell cooldowns, summon lifecycle/cap, status durations, and death/downed transitions.
 
 - [ ] **T1.8 `[Medium]` Abduction, Carry, Rescue & Gear Recovery Mechanics (`src/core/objectives.ts`)**
   - **Deps:** `T1.7`
@@ -172,30 +172,30 @@
 
 ## Milestone 4: Classless Skill Trees, Races, Gear & Loot
 
-- [ ] **T4.1 `[Easy]` Equipment & Item Catalog (`src/data/items.ts`)**
+- [ ] **T4.1 `[Easy]` Equipment, Waystone & Item Catalog (`src/data/items.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Define Weapons, Armor, Trinkets, Consumables, and Magic Scrolls across starter/crafted tiers and superior dungeon-only rare/boss drop tables. Enforce the rule that Smithy-crafted gear never beats top dungeon drops.
-  - **Acceptance Criteria:** Every weapon/item links to its corresponding skill tree ID and 100-AP skill definitions.
+  - **Description:** Define Weapons (`Polearm`, `Bow`, `Heavy`, `Sword`, `Knife`, Dwarf-only `Blunderbuss`), Armor, Trinkets (including the **Craftable Waystone**), Consumables/Potions, and Magic Scrolls across starter/crafted tiers and superior dungeon-only rare/boss drop tables. Enforce the rule that Smithy-crafted gear never beats top dungeon drops.
+  - **Acceptance Criteria:** Every weapon/item links to its corresponding skill tree ID and 100-AP skill/cooldown definitions.
 
-- [ ] **T4.2 `[Easy]` Hero Races & Racial Skill Tree Options (`src/data/races.ts`)**
+- [ ] **T4.2 `[Easy]` Launch Hero Races & Racial Skill Options (`src/data/races.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Define starting Human villagers plus Guildhall-unlockable fantasy races, each with baseline stat affinities and unique race-gated node options inside skill trees.
+  - **Description:** Define the **3 v1.0 launch races** — **Human** (starter), **Dwarf**, and **Elf** (Guildhall unlocks) — with 6-stat affinities, race-specific skill tree branch options, and exclusive tree tags (Dwarf: Blunderbuss; Elf: Animal Summoning).
   - **Acceptance Criteria:** Race data cleanly integrates with skill tree node visibility and prerequisites.
 
 - [ ] **T4.3 `[Easy]` Skill Tree Data Definitions (`src/data/skillTrees.ts`)**
   - **Deps:** `T4.1`, `T4.2`
-  - **Description:** Author structured node graphs for: (1) Always-open Stat nodes, (2) Per-item-type skill trees (including Reaction/Overwatch skills), and (3) Per-magic-type skill trees (with race-specific branch options).
+  - **Description:** Author structured node graphs (**8–10 nodes/tree**, **5–10 ranks/node**) for: (1) Always-open **6-Stat tree** (Vitality, Might, Agility, Intellect, Resolve, Perception), (2) **7 Item trees** (`Polearm`, `Bow`, `Heavy`, `Sword`, `Knife`, `Potions`, Dwarf `Blunderbuss`), and (3) **7 Magic trees** (`Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark`, Elf `Animal Summoning`).
   - **Acceptance Criteria:** Graph validator unit test confirms no orphan nodes, cyclic prerequisites, or broken IDs.
 
 - [ ] **T4.4 `[Hard]` Classless Skill Tree Engine & Unlock Rules (`src/core/progression.ts`)**
   - **Deps:** `T4.3`
-  - **Description:** Implement XP/leveling, skill point allocation, always-open Stat nodes, battle-use unlock tracking for item trees, magic scroll unlock tracking (gated by Magic Tower), Training Yard 5-point retirement bypass, and race-specific node checks.
-  - **Acceptance Criteria:** Unit tests verify: (a) stats open at Level 0, (b) item tree stays locked until used in combat unless unlocked in Training Yard, (c) scroll unlocks magic tree, (d) racial nodes only unlock for matching races.
+  - **Description:** Implement XP/leveling (**1 Skill Point/level**, **no respec**), always-open 6-Stat nodes, battle-use unlock tracking for item trees, magic scroll unlock tracking (gated by Magic Tower), 5-point retirement bypasses (**Training Yard** for item trees, **Magic Tower** for magic trees), and race-specific node checks.
+  - **Acceptance Criteria:** Unit tests verify: (a) 6 stats open at Level 0, (b) item/magic trees stay locked until battle-use/scroll unless unlocked via retirement, (c) multi-rank node caps (5–10), (d) racial nodes/trees restricted to matching races.
 
-- [ ] **T4.5 `[Medium]` Village-Only Equipment & Inventory Manager (`src/core/inventory.ts`)**
+- [ ] **T4.5 `[Medium]` Village-Only Equipment, Personal Bags & Workshop Cart (`src/core/inventory.ts`)**
   - **Deps:** `T4.1`
-  - **Description:** Manage the 4 equipment slots (Weapon, Armor, Trinket, Consumable), village stash, expedition loot bag, and carry capacity limits (expanded by Workshop carts/backpacks). Enforce village-only gear swapping.
-  - **Acceptance Criteria:** Unit tests confirm mid-dungeon stash swaps are blocked, while picking up loot/fallen-ally gear respects carry capacity.
+  - **Description:** Manage the 4 equipment slots (Weapon, Armor, Trinket/Waystone, Consumable), village stash, **per-hero personal loot bags** (expanded by Workshop Backpacks; drop on hero's tile on death), and the **shared Workshop Cart** (bulk storage lost only on full wipe). Enforce village-only gear swapping.
+  - **Acceptance Criteria:** Unit tests confirm mid-dungeon stash swaps are blocked, personal bag drops on death, and Cart persists as long as at least one hero extracts.
 
 - [ ] **T4.6 `[Medium]` Loot Generation, Chests & Boss Drop Tables (`src/core/loot.ts`)**
   - **Deps:** `T1.1`, `T4.1`
@@ -216,10 +216,10 @@
 
 ## Milestone 5: Procedural Dungeon, Story Finale, Enemies & Bosses
 
-- [ ] **T5.1 `[Easy]` Depth-Banded Enemy & Boss Catalog (`src/data/enemies.ts`)**
+- [ ] **T5.1 `[Easy]` 10 Depth-Banded Monster Families & Boss Catalog (`src/data/enemies.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Define depth-banded monster families (e.g., Goblins → Undead/Blighted → Cultists → Miasma Horrors), Intelligent Leader + Minion pairing rules, milestone Bosses (every 5–7 floors), and the Story Mode Final Boss encounter.
-  - **Acceptance Criteria:** Every enemy has 100-AP stats, AI role, loot table, and depth band configured.
+  - **Description:** Define **10 monster families** rotating every **10 dungeon floors** (Floors 1–10, 11–20, …, 91–100), Intelligent Leader + Minion pairing rules, milestone Bosses (every 5–7 floors), and the Floor 50 / Floor 100 Story climax encounters.
+  - **Acceptance Criteria:** Every enemy has 100-AP stats, AI role, loot table, and 10-floor depth band configured.
 
 - [ ] **T5.2 `[Easy]` Interactive Dungeon Objects Catalog (`src/data/dungeonObjects.ts`)**
   - **Deps:** `T0.4`
@@ -228,38 +228,38 @@
 
 - [ ] **T5.3 `[Hard]` Fully Procedural Dungeon Floor Generator (`src/core/procgen.ts`)**
   - **Deps:** `T1.1`, `T1.2`, `T5.1`, `T5.2`
-  - **Description:** Generate playable tactical grids from scratch per floor: connected rooms & corridors, tactical cover placement, miasma pockets, interactive objects, spawn/extraction zones, stairs down, and guaranteed path connectivity.
-  - **Acceptance Criteria:** Fuzz test across 500 random seeds verifies 100% connectivity from entry to stairs/extraction, valid cover density, and zero stuck spawns.
+  - **Description:** Generate playable tactical grids from scratch per floor: connected rooms & corridors, tactical cover placement, miasma pockets, interactive objects, Entrance/extraction zone, Stairs down, and guaranteed path connectivity.
+  - **Acceptance Criteria:** Fuzz test across 500 random seeds verifies 100% connectivity from Entrance to Stairs, valid cover density, and zero stuck spawns.
 
 - [ ] **T5.4 `[Medium]` Interactive Object Resolution & Traps (`src/core/interactions.ts`)**
   - **Deps:** `T1.7`, `T5.2`, `T5.3`
   - **Description:** Wire chest looting, trap triggering/disarming, shrine activation, and miasma vent behavior into combat turns and Fog of War.
-  - **Acceptance Criteria:** Unit tests verify trap triggers on movement, chest loot additions to carry bag, and vent miasma spread.
+  - **Acceptance Criteria:** Unit tests verify trap triggers on movement, chest loot additions to personal bag/Cart, and vent miasma spread.
 
 - [ ] **T5.5 `[Hard]` Encounter Spawner & Leader/Minion Squad Builder (`src/core/encounters.ts`)**
   - **Deps:** `T1.1`, `T5.1`, `T5.3`
-  - **Description:** Populate procedural floors with depth-appropriate enemy pods, pairing stronger intelligent leaders with weaker minions, generating dedicated Boss arenas every 5–7 floors, and guaranteeing the Story Mode Final Boss on Floor 50 (Easy) or Floor 100 (Normal/Hard).
-  - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors and on the Story Mode final floor.
+  - **Description:** Populate procedural floors with depth-appropriate enemy pods from the current 10-floor family, pairing stronger intelligent leaders with weaker minions, generating dedicated Boss arenas every 5–7 floors, and guaranteeing the Story Mode climax triggers on Floor 50 (Easy) or Floor 100 (Normal/Hard).
+  - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors and on Story Mode final floors.
 
-- [ ] **T5.6 `[Hard]` Push-Your-Luck Expedition & Extraction Flow (`src/core/expedition.ts`)**
+- [ ] **T5.6 `[Hard]` Push-Your-Luck Expedition, Waystone & Extraction Flow (`src/core/expedition.ts`)**
   - **Deps:** `T3.1`, `T4.5`, `T5.3`, `T5.5`
-  - **Description:** Manage multi-floor delves: food supply consumption (from Granary) per floor, descend-vs-extract choice at floor end, checkpoint unlocking, permanent death of fallen heroes, Story Mode completion trigger after Floor 50 (Easy) / Floor 100 (Normal/Hard), and extraction rule (only surviving heroes bring loot home).
-  - **Acceptance Criteria:** Unit tests verify food exhaustion penalties, total wipe losing all expedition loot, partial survival extracting only surviving heroes' carried loot, and Story Mode completion at the exact target floor.
+  - **Description:** Manage multi-floor delves: per-floor Granary food ration consumption (with ~15–20% partial HP recovery; starvation/forced extract when empty), **Waystone** floor-memory recording/delve-jump/high-AP combat emergency escape (lost if unrecovered on death), full-clear auto-exit, **individual Stairs staging** (hero leaves fight safely and waits for squad), **individual Entrance extraction** (early full-squad extract raises Miasma Pressure), permanent hero death, and extraction rules.
+  - **Acceptance Criteria:** Unit tests verify ration burn/healing, Waystone memory & escape, Stairs staging without two-floor combat, early-extract Miasma spike, and loot/Cart extraction rules.
 
 - [ ] **T5.7 `[Medium]` Expedition HUD, Loot Bag & Floor Transition UI (`src/ui/expeditionUi.ts`)**
   - **Deps:** `T5.6`
-  - **Description:** Build food/supply meter, current floor indicator (showing `/50` or `/100` in Story Mode), loot bag capacity bar, and the between-floor modal ("Descend Deeper" vs. "Extract to Village" + checkpoint selection at delve start).
-  - **Acceptance Criteria:** Players clearly see remaining food, carry capacity, and risk/reward before descending.
+  - **Description:** Build food/ration meter, current floor indicator (showing `/50` or `/100` in Story Mode), personal bag + Cart capacity bars, Waystone jump selector at delve start, and the between-floor modal ("Descend Deeper" vs. "Extract to Village").
+  - **Acceptance Criteria:** Players clearly see remaining rations, carry capacity, Waystone remembered floors, and risk/reward before descending.
 
 - [ ] **T5.8 `[Medium]` Boss Encounter UI & Telegraphing (`src/ui/bossUi.ts`)**
   - **Deps:** `T2.7`, `T5.5`
   - **Description:** Add boss health bar, phase indicators, and clear ground/timeline telegraphs for boss special abilities.
   - **Acceptance Criteria:** Boss telegraphs are unmistakable on both desktop and mobile screens.
 
-- [ ] **T5.9 `[Medium]` Story Mode Victory Screen & Run Summary (`src/ui/storyVictoryUi.ts`)**
-  - **Deps:** `T5.6`, `T6.7`
-  - **Description:** Build the Story Mode ending/victory screen triggered after clearing Dungeon Level 50 (Easy) or Level 100 (Normal/Hard), displaying playthrough stats, surviving/retired/fallen heroes, and village legacy.
-  - **Acceptance Criteria:** Completing the final Story Mode floor cleanly concludes the playthrough and marks the slot as completed.
+- [ ] **T5.9 `[Medium]` Story Mode Climaxes (Easy→Normal Wave & Normal/Hard→Endless 4-Hero Epilogue) (`src/ui/storyVictoryUi.ts`)**
+  - **Deps:** `T5.6`, `T6.4`, `T6.7`
+  - **Description:** Implement both Story Mode endings: (1) **Easy Floor 50** triggers the massive village-destroying monster wave, scores defense performance into carry-over bonuses, and restarts the playthrough in **Normal difficulty**; (2) **Normal/Hard Floor 100** shows the miasma-clearing story exposition, lets the player select **4 carry-over heroes**, and launches a **new Endless Mode playthrough** in a fresh village.
+  - **Acceptance Criteria:** Both transitions preserve exact carry-over state (defense bonuses for Easy→Normal; 4 chosen heroes with their stats/skill trees/gear for Normal/Hard→Endless).
 
 ---
 
@@ -267,23 +267,23 @@
 
 - [ ] **T6.1 `[Easy]` Village Building Upgrade Data (`src/data/buildings.ts`)**
   - **Deps:** `T0.4`
-  - **Description:** Define upgrade tiers, gold/material costs, and effects for all 8 buildings: **Smithy**, **Barracks**, **Training Yard**, **Apothecary**, **Magic Tower**, **Guildhall**, **Workshop**, and **Granary** (plus dungeon shortcut checkpoints).
+  - **Description:** Define upgrade tiers, gold/material costs, and effects for all 8 buildings: **Smithy**, **Barracks**, **Training Yard**, **Apothecary**, **Magic Tower**, **Guildhall**, **Workshop**, and **Granary**.
   - **Acceptance Criteria:** All 8 buildings have balanced multi-tier progression tables.
 
-- [ ] **T6.2 `[Medium]` Village Simulation, Crafting & Recruitment (`src/core/village.ts`)**
+- [ ] **T6.2 `[Medium]` Village Simulation, Crafting & Free Baseline Recruitment (`src/core/village.ts`)**
   - **Deps:** `T4.1`, `T4.2`, `T6.1`
-  - **Description:** Implement building upgrades, Smithy gear crafting (with rare materials, capped below dungeon drops), Apothecary consumable crafting, Workshop carry-capacity upgrades, Granary food supply upgrades, and Guildhall race unlocks + Level-0 hero recruitment (boosted by Barracks starting level).
-  - **Acceptance Criteria:** Unit tests verify crafting costs, building unlocks, and starting-level scaling for new recruits.
+  - **Description:** Implement building upgrades, Smithy gear/Waystone crafting (capped below dungeon drops), Apothecary consumable crafting, Workshop backpack/Cart upgrades, Granary ration upgrades, Guildhall race unlocks (Dwarf, Elf), and **always-available free baseline recruits** (at Barracks starting level) so saves never softlock.
+  - **Acceptance Criteria:** Unit tests verify crafting costs, building unlocks, starting-level scaling, and zero-gold recruitment safety.
 
-- [ ] **T6.3 `[Medium]` Hero Retirement System (Barracks & Training Yard) (`src/core/retirement.ts`)**
+- [ ] **T6.3 `[Medium]` 3-Way Hero Retirement System (`src/core/retirement.ts`)**
   - **Deps:** `T4.4`, `T6.2`
-  - **Description:** Implement retiring surviving heroes to either the **Barracks** (permanently raising new recruit starting level) or the **Training Yard** (permanently unlocking an item skill tree if the hero has 5+ points in it).
-  - **Acceptance Criteria:** Retiring removes the hero from the active roster, applies the permanent village bonus, and logs the retired hero in a village memorial/hall.
+  - **Description:** Implement choosing **1 of 3 retirement destinations** per surviving hero: **Barracks** (adds Legacy XP scaled by hero level to raise new-recruit starting level up to Barracks cap), **Training Yard** (permanently unlocks an item skill tree with 5+ pts), or **Magic Tower** (permanently unlocks a magic skill tree with 5+ pts).
+  - **Acceptance Criteria:** Retiring removes the hero from the active roster, applies the single chosen permanent village bonus, and logs the hero in the village memorial.
 
 - [ ] **T6.4 `[Hard]` Miasma Pressure Clock & Periodic Village Raids (`src/core/miasmaClock.ts`)**
   - **Deps:** `T3.2`, `T5.5`, `T6.2`
-  - **Description:** Track the rising Miasma Pressure meter across village turns/expeditions; delving reduces pressure, while hitting 100% triggers a **Village Defense Raid** on the village map with depth-scaled enemies.
-  - **Acceptance Criteria:** Delving reliably pushes back the meter; triggering a raid launches a playable village defense mission and resets pressure upon victory.
+  - **Description:** Track the rising Miasma Pressure meter across turns/expeditions (including spikes from full-squad early extraction); delving reduces pressure, while hitting 100% triggers a **Village Defense Raid** on the village map. Losing a raid risks defender permadeath and applies a **temporary village output debuff** until a delve clears the miasma (no building destruction outside the Easy Floor 50 story event).
+  - **Acceptance Criteria:** Delving reliably pushes back pressure; raid victory clears the meter; raid loss applies the temporary village debuff cleanly without destroying buildings.
 
 - [ ] **T6.5 `[Medium]` Village Hub Screen & Building Navigation UI (`src/ui/villageHub.ts`)**
   - **Deps:** `T6.2`, `T6.4`

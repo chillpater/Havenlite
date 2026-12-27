@@ -1,6 +1,6 @@
 # Havenlite (Miasma Hold) — Game Design Document
 
-> **Status:** LOCKED — Final Build Design v1.0 (All 6 Interview Rounds Complete)  
+> **Status:** LOCKED — Final Build Design v1.1 (6-Round Design Interview + Deep-Dive Refinement Complete)  
 > **Prototype Reference:** [`index.html`](./index.html) (single-file HTML5 Canvas prototype)
 
 ---
@@ -8,16 +8,16 @@
 ## 1. Vision & Core Pillars
 
 - **Setting:** High-fantasy post-apocalypse. Monster-filled dungeons erupt across the land, spewing monsters and toxic miasma. The player leads a small walled village whose defenders start as ordinary villagers (farmers, hunters, bakers, weavers, elders) rather than trained heroes.
-- **Core Fantasy:** Desperate, tactical survival where every action has a time cost, every villager matters, and identity comes from the gear you put in their hands.
+- **Core Fantasy:** Desperate, tactical survival where every action has a time cost, every villager matters, and identity comes from the gear and skills you forge through battle.
 - **Core Pillars:**
-  1. **Timeline Tactics (Othercide-style):** Movement and actions cost Action Points (AP) up to a per-turn cap; spending AP delays the unit's next turn on the timeline (with Burst risk/reward).
-  2. **Classless, Gear-Driven Builds:** No rigid character classes. A character's active skills and role are defined by their equipped weapon and items (plus unlocked Magic Tower skill trees).
-  3. **High-Stakes Extraction & Protection:** In the intro battle, goblins abduct villagers; in endless dungeon delves, deeper floors yield better resources, but only surviving heroes carry loot back to the village.
-  4. **Permanent Difficulty per Playthrough:** Easy, Normal, and Hard difficulties are locked for the duration of a playthrough, governing starting muster points and enemy pressure.
+  1. **Timeline Tactics (Othercide-style):** Movement and actions cost Action Points (100-AP scale); spending AP delays the unit's next turn linearly, with a flat Burst penalty past 50 AP.
+  2. **Classless, Gear & Tree-Driven Builds:** No rigid character classes. Stats are open from the start, while item and magic skill trees unlock through battle use, magic scrolls, or hero retirements.
+  3. **High-Stakes Extraction & Protection:** In the intro battle, goblins abduct villagers; in dungeon delves, deeper floors yield better resources, but only surviving heroes carry loot (and Waystones) back to the village.
+  4. **Permanent Difficulty per Playthrough:** Easy, Normal, and Hard difficulties are locked for the duration of a playthrough, governing starting muster points, enemy pressure, and Story Mode arc.
 
 ---
 
-## 2. Tech Stack & Target Platforms (Locked — Round 1)
+## 2. Tech Stack & Target Platforms (Locked)
 
 - **Architecture:** Modular **TypeScript + Vite** web application (rewrite of the single-file prototype into clean, testable modules).
 - **Target Platforms:**
@@ -27,74 +27,89 @@
 
 ---
 
-## 3. Art Direction (Locked — Round 1)
+## 3. Art Direction (Locked)
 
 - **Visual Style:** **Pixel art** (custom sprites, tilesets, UI elements, and effects).
-- **Viewpoint:** **Isometric 2.5D only** (locked in Round 4; drops the prototype's Top-Down 2D toggle to keep custom pixel-art asset production focused).
+- **Viewpoint:** **Isometric 2.5D only** (drops the prototype's Top-Down 2D toggle to keep custom pixel-art asset production focused and maintainable).
 
 ---
 
-## 4. Game Modes, Length & Structure (Locked)
+## 4. Game Modes, Length & Story Arc (Locked)
 
-- **Game Modes:**
-  - **Story Mode:** Roguelite progression with a defined victory endpoint determined by difficulty:
-    - **Easy:** Ends after completing **Dungeon Level 50**.
-    - **Normal & Hard:** Ends after completing **Dungeon Level 100**.
-  - **Endless Mode:** No fixed ending; players push deeper into the dungeon and build up their village indefinitely.
-- **Difficulty Lock:** Easy / Normal / Hard selected at playthrough start and permanent for that playthrough.
+- **Story Mode:** Roguelite progression with difficulty-driven story climaxes:
+  - **Easy (Ends at Dungeon Level 50 → Transitions to Normal):** Clearing Floor 50 triggers a **massive monster wave** that destroys much of the town. Based on how well the player defends the village, the playthrough awards **carry-over defense bonuses** and seamlessly restarts in **Normal difficulty**.
+  - **Normal & Hard (Ends at Dungeon Level 100 → Flows into Endless):** Clearing Floor 100 triggers **story exposition** showing the miasma clearing from the village. The player selects a team of **4 heroes** to journey out and find/help other villages, launching a **new Endless Mode playthrough** with those **4 carry-over heroes** in a **fresh village**.
+- **Endless Mode:** Uncapped dungeon progression with no fixed ending (playable directly in its own slot or entered via the Normal/Hard Story Mode epilogue).
+- **Difficulty & Mode Lock:** Selected at playthrough start and permanent for that playthrough (aside from the intentional Easy Story Mode → Normal transition).
 
 ---
 
-## 5. Roguelite Loop & Progression (Locked — Round 2)
+## 5. Roguelite Loop, Extraction & Survival (Locked)
 
 - **Intro Battle (Village Defense):**
   - The opening mission is the village defense fight (goblins incapacitating and abducting villagers; cowering NPCs sent to safety).
   - Villager death/abduction only occurs in this opening fight.
   - Surviving villagers grant a small starting bonus to the village.
 - **Core Loop (Push-Your-Luck Dungeon Expeditions):**
-  - Players send squads (1–4 heroes) on expeditions into the dungeon to gather resources for upgrading the village.
-  - Deeper dungeon levels yield better resources, but encounters scale up in difficulty.
-  - **Extraction Rule:** Only surviving heroes carry loot back to the village.
-- **Hero Permadeath & Recruitment:**
+  - Players send squads (1–4 heroes) into the dungeon to gather resources and loot to upgrade the village.
+  - Deeper floors yield better resources, but encounters scale up in difficulty.
+  - **Granary Food & Attrition:** Descending to each new floor consumes **food rations per living hero** and grants a small partial HP recovery (**~15–20% HP**); primary healing comes from potions, magic, and shrines. Running out of food forces extraction or applies heavy starvation debuffs.
+  - **Floor Clear & Individual Descent/Extraction:**
+    - **Full Clear:** Defeating all monsters on a floor automatically opens the squad Descend / Extract choice.
+    - **Stairs (Individual Descent):** Any hero reaching the Stairs can descend individually—leaving the current fight safely and **staging at the Stairs** until remaining teammates also descend, extract, or fall (no simultaneous two-floor combat).
+    - **Entrance (Individual Extraction):** Any hero reaching the Entrance can extract early. If **all heroes extract early** without clearing the floor, **Miasma Pressure increases**.
+  - **Extraction & Carry Capacity:**
+    - Only surviving heroes carry loot back to the village.
+    - **Per-Hero Bags + Shared Cart:** Each hero has a personal loot bag (expanded by Workshop Backpacks) that **drops on their tile if they die** (recoverable by surviving teammates). The Workshop **Cart** provides shared bulk storage, lost only on a full squad wipe.
+- **Hero Permadeath, Wipe Safety & Recruitment:**
   - Heroes who die in a dungeon are **permanently dead**.
-  - New recruits start at **Level 0** (baseline, raised via Barracks retirements) and can only equip/swap gear while in the village.
-- **Persistent Town & Hero Retirement:**
+  - New recruits start at **Level 0** (raised via Barracks Legacy retirements) and can only equip/swap gear while in the village.
+  - **No Softlocks:** The village always provides **free baseline recruits** (at the current Barracks starting level) so a full squad wipe hurts (lost veterans, gear, loot, Waystones) without bricking the save.
+- **Persistent Town & 3-Way Hero Retirement:**
   - **Town upgrades persist** across expeditions.
-  - Heroes who survive an expedition can either **delve again** or **retire** to permanently upgrade the town (including raising the starting level of new recruits via the Barracks).
+  - Surviving heroes can either **delve again** or **retire** to **one of three buildings** (player chooses 1 per retiring hero):
+    1. **Barracks** — Adds Legacy XP (scaled by hero level) to permanently raise new-recruit starting level (+1 per threshold, capped by Barracks tier).
+    2. **Training Yard** — Permanently unlocks an **item skill tree** (if the hero has 5+ points invested in it) for all future heroes.
+    3. **Magic Tower** — Permanently unlocks a **magic skill tree** (if the hero has 5+ points invested in it) for all future heroes.
 
 ---
 
-## 6. Town & Overworld Layer (Locked — Round 3)
+## 6. Town, Waystones & Miasma Pressure (Locked)
 
-- **Village Buildings & Upgrades:**
-  1. **Smithy** — Craft and unlock weapons and gear.
-  2. **Barracks** — Surviving heroes who retire here permanently raise the starting level of newly recruited heroes.
-  3. **Training Yard** — When a hero with **5+ points** in an item skill tree retires here, that item's skill tree is unlocked for future heroes without needing to first unlock it via battle use.
-  4. **Apothecary** — Craft consumables (e.g. healing poultices, bandages, smoke herbs).
-  5. **Magic Tower** — Once unlocked, enables magic skill trees for heroes (opened via using appropriate magic scrolls).
-  6. **Guildhall** — Unlocking and upgrading opens new playable hero races.
-  7. **Workshop** — Unlock carts and backpacks so squads can carry more loot back from expeditions.
-  8. **Granary** — Expands food supplies, allowing heroes to stay on expeditions longer and push deeper before extracting.
+- **Village Buildings & Upgrades (8 Buildings):**
+  1. **Smithy** — Craft and unlock weapons, armor, and gear (including Waystones). Crafted gear scales with rare materials, but never surpasses top dungeon-found gear.
+  2. **Barracks** — Houses the Legacy XP pool from retiring heroes to permanently raise new-recruit starting level (cap raised by Barracks upgrades).
+  3. **Training Yard** — Retiring a hero with **5+ points** in an item skill tree permanently unlocks that item tree for future heroes without needing battle-use first.
+  4. **Apothecary** — Craft consumables (healing poultices, bandages, smoke herbs, potions).
+  5. **Magic Tower** — Enables magic skill trees (opened via magic scrolls); retiring a hero with **5+ points** in a magic skill tree permanently unlocks that magic tree for future heroes.
+  6. **Guildhall** — Unlocking and upgrading opens playable hero races (Dwarf, Elf).
+  7. **Workshop** — Unlocks backpacks (per-hero carry slots) and the shared squad Cart for bulk loot.
+  8. **Granary** — Expands food ration supplies so squads can descend more floors per expedition.
 - **Economy & Currencies (Hybrid):**
   - **Muster Points** are used exclusively for the opening village defense fight (activating starting villagers and equipping their initial gear).
-  - After the intro fight, dungeon expeditions yield **materials & gold** spent on crafting gear and upgrading village buildings.
-- **Dungeon Structure (One Giant Dungeon):**
-  - A single giant dungeon below/beside the village (capped at Floor 50 on Easy or Floor 100 on Normal/Hard in **Story Mode**, or uncapped in **Endless Mode**).
-  - Players push deeper floor by floor, unlocking **shortcuts / checkpoints** via town upgrades so future squads don't always have to restart from Floor 1.
-- **Miasma Pressure & Periodic Raids:**
-  - A **Miasma Pressure meter** rises over time and triggers a **village defense raid** unless pushed back by delving into the dungeon.
+  - After the intro fight, expeditions yield **gold & crafting materials** spent on gear crafting and building upgrades.
+- **Dungeon Shortcuts — Craftable Waystone (Trinket Slot):**
+  - A craftable **Trinket** that **remembers dungeon floors cleared while equipped**.
+  - Must be equipped at the start of an expedition to jump straight to any remembered floor.
+  - **High-Stakes Risk:** If the bearer dies and the Waystone is not recovered and returned to town, **the Waystone and its remembered floors are lost**.
+  - **Emergency Combat Escape:** Can be channeled during combat (high AP cost, e.g. **60–80 AP**) to teleport the bearer safely back to town; the Waystone **stays intact** and preserves its remembered floors.
+- **Miasma Pressure & Periodic Village Raids:**
+  - A **Miasma Pressure meter** rises over time (and spikes if an entire squad extracts early from a floor) and triggers a **Village Defense Raid** unless pushed back by delving.
+  - **Raid Loss Consequence:** Defending heroes risk **permadeath**, and losing a raid applies a **temporary village output debuff** until a subsequent dungeon delve clears the miasma (no building destruction outside the Easy Floor 50 story climax).
 
 ---
 
-## 7. Tactical Combat & Maps (Locked — Round 4)
+## 7. Tactical Combat & Maps (Locked)
 
-- **Viewpoint:** **Isometric 2.5D only** (dropping the Top-Down 2D toggle to keep custom pixel-art asset production focused and maintainable).
-- **Timeline & AP System (100-AP Scale):**
-  - High-granularity **100-AP scale** (Othercide-style) to support fine-grained speed and cost differences across weapons, skills, and hero races.
-  - Movement and actions spend AP up to a per-turn cap; spending past the Burst threshold adds a timeline delay penalty before the unit's next turn.
+- **Viewpoint:** **Isometric 2.5D only**.
+- **100-AP Timeline & Burst Formula:**
+  - **Max AP per Turn:** `100 AP`.
+  - **CT Delay:** Linear — CT delay equals total AP spent (`CT += apSpent`).
+  - **Burst Penalty:** Spending **`> 50 AP`** in a single turn adds a flat **`+35 CT`** Burst delay penalty.
+- **Magic Casting:** **AP + Cooldowns** (no Mana bar; stronger spells cost more AP and carry 1–3 turn cooldowns).
 - **Dungeon Map Generation:**
   - **Fully procedural grid generation** — rooms, corridors, cover, and miasma hazards generated algorithmically per floor.
-  - Intro village defense & periodic miasma village raids use the village map layout.
+  - Intro village defense, periodic miasma raids, and the Easy Floor 50 climax use the village map layout.
 - **Tactical Mechanics:**
   - **Cover & Line of Sight (LOS)** (carried forward from prototype).
   - **Miasma Tiles** (environmental hazard zones).
@@ -104,31 +119,37 @@
 
 ---
 
-## 8. Characters, Equipment & Enemies (Locked — Round 5)
+## 8. Characters, Races, Skill Trees, Gear & Enemies (Locked)
 
-- **Classless Skill Trees & Progression:**
-  - **Stat Nodes:** Character stats live inside the skill tree and are **open from the start**.
-  - **Item Skill Trees:** Each item/weapon type has its own skill tree. A hero must **use the item in battle** to open its skill tree—until a hero with **5 points** in that tree **retires to the Training Yard**, permanently bypassing the battle-use gate for future heroes.
-  - **Magic Skill Trees:** Opened by using the appropriate **magic scroll** in battle (requires Magic Tower).
-  - **Hero Races:** Unlocked via the Guildhall; each race grants **special race-specific options/nodes** inside skill trees.
+- **6 Core Stats (Always-Open Stat Tree):**
+  - **Vitality** (HP), **Might** (melee damage & carry), **Agility** (accuracy, evade & crit), **Intellect** (magic & summon potency), **Resolve** (miasma & status resistance), **Perception** (ranged accuracy & Fog of War sight).
+- **3 Launch Races (v1.0):**
+  - **Human** (starter), **Dwarf** (Guildhall unlock), **Elf** (Guildhall unlock).
+  - Each race grants innate stat affinities, **race-specific node options** inside shared skill trees, and exclusive racial trees (Dwarf: Blunderbuss; Elf: Animal Summoning).
+- **Classless Skill Tree Architecture:**
+  - **Progression:** **1 Skill Point per hero level**, **8–10 nodes per tree**, **5–10 levels/ranks per node**, **no respec**.
+  - **Stat Tree:** Open from Level 0.
+  - **7 Item Skill Trees:** `Polearm`, `Bow`, `Heavy (Axe/Mace)`, `Sword`, `Knife`, `Potions`, and `Blunderbuss` *(Dwarf-only)*. Locked until the hero uses that item in battle (bypassed permanently once a hero with 5+ points in that tree retires to the Training Yard).
+  - **7 Magic Skill Trees:** `Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark`, and `Animal Summoning` *(Elf-only)*. Opened via using the matching **magic scroll** in battle (requires Magic Tower; bypassed permanently once a hero with 5+ points retires to the Magic Tower).
+  - **Animal Summoning (Elf-only):** Summoned animals act on the 100-AP timeline under player control, max 1 active summon per caster, scaling with Intellect and node level.
 - **Equipment Slots & Gear Recovery:**
-  - **4 Equipment Slots:** **Weapon**, **Armor**, **Trinket**, and **Consumable**.
-  - **Gear Loss on Death:** A fallen hero's equipped gear is **lost unless recovered** by a surviving teammate during the expedition (subject to carry capacity).
+  - **4 Equipment Slots:** **Weapon**, **Armor**, **Trinket** (e.g., Waystone), and **Consumable**.
+  - **Gear Loss on Death:** A fallen hero's equipped gear and personal bag drop on their tile and are **lost unless recovered** by a surviving teammate.
   - Heroes can only equip/swap gear while in the village.
 - **Gear Scaling, Loot & Crafting:**
   - **Dungeon Loot is King:** Rare and top-tier gear is found in **dungeon chests** and dropped by **bosses**.
-  - **Smithy Crafting:** Upgrading the Smithy allows crafting stronger baseline/starting gear using rare materials, **but crafted gear never surpasses top dungeon-found gear**.
-- **Enemy Families, Squad Composition & Bosses:**
-  - **Depth-Banded Monster Groups:** Monster families escalate by dungeon depth.
+  - **Smithy Crafting:** Upgrading the Smithy allows crafting stronger baseline gear using rare materials, **but crafted gear never surpasses top dungeon-found gear**.
+- **10 Depth-Banded Monster Families & Bosses:**
+  - **10 Monster Families**, rotating every **10 floors** (Floors 1–10, 11–20, …, 91–100).
   - **Mixed Tactical Encounters:** Stronger, intelligent monsters may appear leading/accompanied by weaker monsters as minions.
   - **Milestone Bosses:** Boss encounters occur every **5–7 dungeon floors**.
 
 ---
 
-## 9. UX, Audio, Monetization & Production (Locked — Round 6)
+## 9. UX, Audio, Monetization & Production (Locked)
 
 - **Save System (Auto-save Ironman):**
-  - **3 Playthrough Slots**, each with its permanently locked difficulty (`Easy`, `Normal`, `Hard`).
+  - **3 Playthrough Slots**, each with its permanently locked mode & difficulty.
   - Automatic Ironman saving after every tactical turn and every village action.
   - Storage: `IndexedDB` / `localStorage` on Web, **Capacitor Filesystem** on Android, plus **JSON export/import** for manual backups and cross-device transfer.
 - **Controls & Accessibility:**
@@ -149,21 +170,20 @@
 ```text
 src/
 ├── core/           # Pure deterministic simulation (zero DOM/Canvas deps)
-│   ├── types.ts        # Shared data models (Unit, Tile, Item, SkillTree, Village, Save)
+│   ├── types.ts        # Shared data models (GameMode, Difficulty, Unit, Hero, Enemy, Waystone, SkillTree, Village, Save)
 │   ├── grid.ts         # Pathfinding (A*), LOS, cover, fog of war, miasma tiles
-│   ├── timeline.ts     # 100-AP Othercide timeline, Burst penalty, Reaction/Overwatch queue
-│   ├── combat.ts       # Action resolution, damage, status effects, abduction, gear drop/recovery
+│   ├── timeline.ts     # 100-AP linear timeline +35 CT Burst penalty, Reaction/Overwatch queue
+│   ├── combat.ts       # Action resolution, AP+cooldown spells, Animal Summoning, abduction, gear drop/recovery
 │   ├── ai.ts           # Tactical AI (roles, leader+minion coordination, goblin abduct/escape)
 │   ├── procgen.ts      # Procedural dungeon floor generator (rooms, corridors, chests, traps, shrines)
-│   ├── progression.ts  # Classless skill trees (stats, item trees, magic scrolls, race nodes, Training Yard)
-│   ├── village.ts      # 8 buildings, crafting, retirement, miasma pressure clock, checkpoints
-│   └── economy.ts      # Intro muster budget + post-intro gold/materials, carry capacity, food/Granary
-├── data/           # Static JSON/TS content catalogs (items, skill trees, races, enemies, bosses, buildings)
-├── render/         # Isometric 2.5D Canvas/WebGL pixel-art renderer, sprite sheets, animations, fog, VFX
+│   ├── progression.ts  # 6 stats + 7 item + 7 magic skill trees (8–10 nodes, 5–10 ranks, Training Yard/Magic Tower bypass)
+│   ├── village.ts      # 8 buildings, crafting, 3-way retirement, Barracks Legacy pool, miasma pressure clock
+│   └── expedition.ts   # Granary rations, Waystone memory/escape, Stairs staging, individual extraction, Story climaxes
+├── data/           # Static JSON/TS content catalogs (items, 14 skill trees, 3 races, 10 monster families, bosses, buildings)
+├── render/         # Isometric 2.5D Canvas pixel-art renderer, sprite sheets, animations, fog, VFX
 ├── input/          # Unified touch (2-tap, pinch, pan) + mouse/keyboard controller
-├── ui/             # HUD, timeline bar, muster screen, village hub, skill tree viewer, save slots
+├── ui/             # HUD, timeline bar, muster screen, village hub, skill tree viewer, save slots, story endings
 ├── audio/          # Music manager + pixel SFX playback & volume controls
 ├── storage/        # Save serializer, schema versioning, IndexedDB + Capacitor Filesystem + JSON export/import
 └── main.ts         # App bootstrap & screen state machine
 ```
-
