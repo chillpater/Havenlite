@@ -265,37 +265,37 @@
 
 ## Milestone 6: Village Hub, 8 Buildings, Retirement & Miasma Raids
 
-- [ ] **T6.1 `[Easy]` Village Building Upgrade Data (`src/data/buildings.ts`)**
+- [x] **T6.1 `[Easy]` Village Building Upgrade Data (`src/data/buildings.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Define upgrade tiers, gold/material costs, and effects for all 8 buildings: **Smithy**, **Barracks**, **Training Yard**, **Apothecary**, **Magic Tower**, **Guildhall**, **Workshop**, and **Granary**.
   - **Acceptance Criteria:** All 8 buildings have balanced multi-tier progression tables.
 
-- [ ] **T6.2 `[Medium]` Village Simulation, Crafting & Free Baseline Recruitment (`src/core/village.ts`)**
+- [x] **T6.2 `[Medium]` Village Simulation, Crafting & Free Baseline Recruitment (`src/core/village.ts`)**
   - **Deps:** `T4.1`, `T4.2`, `T6.1`
   - **Description:** Implement building upgrades, Smithy gear/Waystone crafting (capped below dungeon drops), Apothecary consumable crafting, Workshop backpack/Cart upgrades, Granary ration upgrades, Guildhall race unlocks (Dwarf, Elf), and **always-available free baseline recruits** (at Barracks starting level) so saves never softlock.
   - **Acceptance Criteria:** Unit tests verify crafting costs, building unlocks, starting-level scaling, and zero-gold recruitment safety.
 
-- [ ] **T6.3 `[Medium]` 3-Way Hero Retirement System (`src/core/retirement.ts`)**
+- [x] **T6.3 `[Medium]` 3-Way Hero Retirement System (`src/core/retirement.ts`)**
   - **Deps:** `T4.4`, `T6.2`
   - **Description:** Implement choosing **1 of 3 retirement destinations** per surviving hero: **Barracks** (adds Legacy XP scaled by hero level to raise new-recruit starting level up to Barracks cap), **Training Yard** (permanently unlocks an item skill tree with 5+ pts), or **Magic Tower** (permanently unlocks a magic skill tree with 5+ pts).
   - **Acceptance Criteria:** Retiring removes the hero from the active roster, applies the single chosen permanent village bonus, and logs the hero in the village memorial.
 
-- [ ] **T6.4 `[Hard]` Miasma Pressure Clock & Periodic Village Raids (`src/core/miasmaClock.ts`)**
+- [x] **T6.4 `[Hard]` Miasma Pressure Clock & Periodic Village Raids (`src/core/miasmaClock.ts`)**
   - **Deps:** `T3.2`, `T5.5`, `T6.2`
   - **Description:** Track the rising Miasma Pressure meter across turns/expeditions (including spikes from full-squad early extraction); delving reduces pressure, while hitting 100% triggers a **Village Defense Raid** on the village map. Losing a raid risks defender permadeath and applies a **temporary village output debuff** until a delve clears the miasma (no building destruction outside the Easy Floor 50 story event).
   - **Acceptance Criteria:** Delving reliably pushes back pressure; raid victory clears the meter; raid loss applies the temporary village debuff cleanly without destroying buildings.
 
-- [ ] **T6.5 `[Medium]` Village Hub Screen & Building Navigation UI (`src/ui/villageHub.ts`)**
+- [x] **T6.5 `[Medium]` Village Hub Screen & Building Navigation UI (`src/ui/villageHub.ts`)**
   - **Deps:** `T6.2`, `T6.4`
   - **Description:** Build the interactive pixel-art Village Hub showing all 8 buildings, Miasma Pressure gauge, current gold/materials, roster summary, and "Launch Expedition" entry point.
   - **Acceptance Criteria:** Every building opens its dedicated modal/panel cleanly on mobile and desktop.
 
-- [ ] **T6.6 `[Medium]` Building Panels (Smithy, Apothecary, Guildhall, Barracks, Training Yard) (`src/ui/buildingPanels.ts`)**
+- [x] **T6.6 `[Medium]` Building Panels (Smithy, Apothecary, Guildhall, Barracks, Training Yard) (`src/ui/buildingPanels.ts`)**
   - **Deps:** `T6.3`, `T6.5`
   - **Description:** Implement interactive UI panels for crafting, upgrading buildings, recruiting unlocked races, and retiring eligible heroes to the Barracks or Training Yard.
   - **Acceptance Criteria:** Eligibility checks (e.g., 5+ skill tree points for Training Yard) are clearly communicated in the UI.
 
-- [ ] **T6.7 `[Easy]` Expedition Debrief & Hero Memorial Screen (`src/ui/debriefUi.ts`)**
+- [x] **T6.7 `[Easy]` Expedition Debrief & Hero Memorial Screen (`src/ui/debriefUi.ts`)**
   - **Deps:** `T5.6`, `T6.3`
   - **Description:** Display post-expedition loot extracted, XP/level-ups, fallen heroes, recovered gear, and quick prompts to retire veteran heroes or head to the Village Hub.
   - **Acceptance Criteria:** Debrief accurately reflects surviving vs. fallen outcomes and transitions cleanly back to the village.
