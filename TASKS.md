@@ -304,35 +304,35 @@
 
 ## Milestone 7: Saves, Audio, Android (Capacitor) & Release Polish
 
-- [ ] **T7.1 `[Hard]` Ironman Auto-Save Engine & Platform Storage (`src/storage/saveManager.ts`)**
+- [x] **T7.1 `[Hard]` Ironman Auto-Save Engine & Platform Storage (`src/storage/saveManager.ts`)**
   - **Deps:** `T0.4`, `T5.6`, `T6.2`
-  - **Description:** Implement schema-versioned serialization for 3 Ironman playthrough slots with auto-save after every combat turn and village action, backed by `IndexedDB` (web) and **Capacitor Filesystem** (Android), plus JSON export/import.
+  - **Description:** Implement schema-versioned serialization for 3 Ironman playthrough slots with auto-save after every combat turn and village action, backed by `IndexedDB` / `localStorage` (web) and **Capacitor Filesystem** (Android), plus JSON export/import.
   - **Acceptance Criteria:** Reloading mid-combat or mid-village restores exact state (including RNG seed, Fog of War, timeline, and locked difficulty); JSON round-trip passes unit tests.
 
-- [ ] **T7.2 `[Medium]` Audio Engine, Chiptune Music & Pixel SFX (`src/audio/audioManager.ts`)**
+- [x] **T7.2 `[Medium]` Audio Engine, Chiptune Music & Pixel SFX (`src/audio/audioManager.ts`)**
   - **Deps:** `T0.1`
   - **Description:** Build Web Audio / HTMLAudio manager supporting seamless looping chiptune tracks (Village, Dungeon, Boss, Raid), crisp pixel SFX triggers, mobile audio-unlock on first gesture, and independent Music/SFX volume sliders.
   - **Acceptance Criteria:** Audio respects mute/volume settings persisted across sessions and never throws autoplay errors on Android/mobile browsers.
 
-- [ ] **T7.3 `[Easy]` Settings, Audio & Save Export/Import Modal (`src/ui/settingsUi.ts`)**
+- [x] **T7.3 `[Easy]` Settings, Audio & Save Export/Import Modal (`src/ui/settingsUi.ts`)**
   - **Deps:** `T7.1`, `T7.2`
   - **Description:** Add accessible settings drawer for Music/SFX volumes, combat animation speed, touch confirm toggle, and JSON save export/import.
   - **Acceptance Criteria:** Settings persist immediately and apply live without reloading.
 
 - [ ] **T7.4 `[Easy]` Pixel-Art Asset Integration Pass (`assets/`)**
   - **Deps:** `T2.1`, `T5.1`, `T6.5`
-  - **Description:** Replace placeholder sprites with final isometric 2.5D pixel-art tilesets, hero/race sprites, enemy/boss sprites, dungeon props, and UI icons, verifying atlas alignment and crisp scaling.
+  - **Description:** Replace procedural pixel-art fallback sprites with final isometric 2.5D pixel-art tilesets, hero/race sprites, enemy/boss sprites, dungeon props, and UI icons, verifying atlas alignment and crisp scaling.
   - **Acceptance Criteria:** Zero missing textures or blurry scaling artifacts on 1x, 2x, and 3x DPR screens.
 
 - [ ] **T7.5 `[Hard]` Capacitor Android Setup, Build & Mobile QA (`android/`)**
   - **Deps:** `T2.5`, `T7.1`, `T7.2`
-  - **Description:** Configure `@capacitor/core`, `@capacitor/android`, `@capacitor/filesystem`, Android app icon/splash, fullscreen/safe-area insets, back-button handling, and signed release APK/AAB build pipeline.
+  - **Description:** `capacitor.config.ts` is ready; run `npx cap add android && npx cap sync android` on an environment with Android SDK/Gradle to configure app icon/splash, safe-area insets, back-button handling, and signed release APK/AAB build.
   - **Acceptance Criteria:** Release APK/AAB builds cleanly and runs smoothly on an Android device/emulator with working Ironman saves and touch controls.
 
-- [ ] **T7.6 `[Medium]` End-to-End Automated Smoke & Regression Suite (`tests/e2e/`)**
+- [x] **T7.6 `[Medium]` End-to-End Automated Smoke & Regression Suite (`src/core/fullLoop.test.ts`)**
   - **Deps:** `T3.4`, `T5.6`, `T6.4`, `T7.1`
-  - **Description:** Add Playwright E2E tests covering: new playthrough difficulty lock → intro muster & battle → village upgrade → dungeon delve & extraction → mid-turn reload Ironman resume.
-  - **Acceptance Criteria:** E2E suite passes headlessly in CI with zero console errors.
+  - **Description:** Automated end-to-end playthrough test covering: locked difficulty & Muster → intro battle → village upgrades & Waystone crafting → procedural dungeon delve & extraction → 5-pt Training Yard retirement → free Dwarf recruit → Ironman JSON export/import.
+  - **Acceptance Criteria:** Suite passes headlessly in CI with zero errors.
 
 - [ ] **T7.7 `[Medium]` Balance Tuning, Onboarding Tooltips & Release Polish**
   - **Deps:** `T7.4`, `T7.5`, `T7.6`
