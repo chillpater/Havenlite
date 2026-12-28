@@ -15,13 +15,19 @@ import { buildInitialVillageFromIntro, type IntroMusterChoice } from './core/int
 import { equipItemInVillage, unequipItemInVillage } from './core/inventory';
 import { hasLineOfSight } from './core/los';
 import { applyDelveMiasmaRelief } from './core/miasmaClock';
-import { SEND_SAFE_AP_COST, stepFleeingNpc, triggerNpcSendSafe } from './core/objectives';
+import {
+  pickupDownedUnit,
+  SEND_SAFE_AP_COST,
+  stepFleeingNpc,
+  syncCarriedUnitPosition,
+  triggerNpcSendSafe,
+} from './core/objectives';
 import { generateDungeonFloor } from './core/procgen';
 import { investSkillPoint } from './core/progression';
 import { armReactionStance, evaluateReactions, expireReactionOnTurnStart } from './core/reactions';
 import { retireHero } from './core/retirement';
 import { SeededRng } from './core/rng';
-import { advanceTurn, previewTimelineAfterAction } from './core/timeline';
+import { advanceTurn, getOrderedActiveUnits, previewTimelineAfterAction } from './core/timeline';
 import {
   MAX_AP_PER_TURN,
   MAX_SQUAD_SIZE,
@@ -80,6 +86,16 @@ const BOW_SKILL: SkillAttackSpec = {
   baseDamage: 8,
   baseAccuracy: 85,
   critChance: 20,
+};
+
+const ENEMY_MELEE_SKILL: SkillAttackSpec = {
+  id: 'enemy_melee',
+  apCost: 25,
+  cooldown: 0,
+  range: 1,
+  baseDamage: 6,
+  baseAccuracy: 82,
+  critChance: 10,
 };
 
 function bootstrap(): void {
@@ -668,60 +684,67 @@ function bootstrap(): void {
     function runEnemyStep(): void {
       const enemy = getActiveUnit();
       if (!enemy || (enemy.faction !== 'enemy' && enemy.faction !== 'unaligned')) return;
-      const decision = decideAiAction(expedition.map, enemy, expedition.combat.units);
-      const now = performance.now();
 
-      if (decision.type === 'move') {
-        const dest = decision.path.at(-1);
-        if (dest) {
-          expedition.combat.units = expedition.combat.units.map((u) =>
-            u.id === enemy.id
-              ? {
-                  ...u,
-                  pos: dest,
-                  apRemaining: u.apRemaining - decision.apCost,
-                  apSpentThisTurn: u.apSpentThisTurn + decision.apCost,
-                }
-              : u,
-          );
-          const react = evaluateReactions(
-            expedition.map,
-            expedition.combat.units,
-            'enemy_moves',
-            enemy.id,
-            dest,
-          );
-          expedition.combat.units = react.units;
-          if (react.events.length > 0) {
-            audio.playSfx('overwatch');
-            vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+      try {
+        const decision = decideAiAction(expedition.map, enemy, expedition.combat.units);
+        const now = performance.now();
+
+        if (decision.type === 'move') {
+          const dest = decision.path.at(-1);
+          if (dest) {
+            expedition.combat.units = expedition.combat.units.map((u) =>
+              u.id === enemy.id
+                ? {
+                    ...u,
+                    pos: dest,
+                    apRemaining: u.apRemaining - decision.apCost,
+                    apSpentThisTurn: u.apSpentThisTurn + decision.apCost,
+                  }
+                : u,
+            );
+            const react = evaluateReactions(
+              expedition.map,
+              expedition.combat.units,
+              'enemy_moves',
+              enemy.id,
+              dest,
+            );
+            expedition.combat.units = react.units;
+            if (react.events.length > 0) {
+              audio.playSfx('overwatch');
+              vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+            }
           }
+          refreshUi();
+          window.setTimeout(() => runEnemyStep(), 260);
+          return;
         }
-        refreshUi();
-        window.setTimeout(() => runEnemyStep(), 260);
-        return;
-      }
 
-      if (decision.type === 'attack') {
-        const target = expedition.combat.units.find((u) => u.id === decision.targetId);
-        if (target) {
-          const outcome = resolveAttack(expedition.map, enemy, target, BOW_SKILL, rng);
-          expedition.combat.units = expedition.combat.units.map((u) => {
-            if (u.id === enemy.id) return outcome.attacker;
-            if (u.id === target.id) return outcome.defender;
-            return u;
-          });
-          audio.playSfx(outcome.hit ? 'hit' : 'miss');
-          vfx.spawnFloatingText(
-            target.pos,
-            outcome.hit ? `-${outcome.damage}` : 'MISS',
-            outcome.hit ? '#ef4444' : '#94a3b8',
-            now,
-          );
+        if (decision.type === 'attack') {
+          const target = expedition.combat.units.find((u) => u.id === decision.targetId);
+          const skill =
+            enemy.role === 'ranged' || enemy.role === 'caster' ? BOW_SKILL : ENEMY_MELEE_SKILL;
+          if (target) {
+            const outcome = resolveAttack(expedition.map, enemy, target, skill, rng);
+            expedition.combat.units = expedition.combat.units.map((u) => {
+              if (u.id === enemy.id) return outcome.attacker;
+              if (u.id === target.id) return outcome.defender;
+              return u;
+            });
+            audio.playSfx(outcome.hit ? 'hit' : 'miss');
+            vfx.spawnFloatingText(
+              target.pos,
+              outcome.hit ? `-${outcome.damage}` : 'MISS',
+              outcome.hit ? '#ef4444' : '#94a3b8',
+              now,
+            );
+          }
+          refreshUi();
+          window.setTimeout(() => runEnemyStep(), 260);
+          return;
         }
-        refreshUi();
-        window.setTimeout(() => runEnemyStep(), 260);
-        return;
+      } catch {
+        // Guard against any edge-case AI action failure so the turn loop never freezes.
       }
 
       handleEndTurn();
@@ -1166,6 +1189,23 @@ function bootstrap(): void {
       }
     }
 
+    function selectNextUnitAfterRemoval(): void {
+      if (checkBattleEnd()) return;
+      const ordered = getOrderedActiveUnits(units);
+      const next = ordered[0] ?? null;
+      activeUnitId = next ? next.id : null;
+      actionMode = 'move';
+      hoveredApCost = null;
+      overlays.previewPath = [];
+      refreshUi();
+
+      if (next?.faction === 'npc') {
+        window.setTimeout(() => runNpcTurn(), 220);
+      } else if (next?.faction === 'enemy') {
+        window.setTimeout(() => runEnemyStep(), 300);
+      }
+    }
+
     function runNpcTurn(): void {
       const npc = getActiveUnit();
       if (!npc || npc.faction !== 'npc') return;
@@ -1175,9 +1215,10 @@ function bootstrap(): void {
           rescuedNpcIds.add(npc.sourceHeroId ?? npc.id);
           units = units.filter((u) => u.id !== npc.id);
           statusMessage = `${npc.name} reached the village wall safely!`;
-        } else {
-          units = units.map((u) => (u.id === npc.id ? res.npc : u));
+          selectNextUnitAfterRemoval();
+          return;
         }
+        units = units.map((u) => (u.id === npc.id ? res.npc : u));
       }
       handleEndTurn();
     }
@@ -1185,57 +1226,92 @@ function bootstrap(): void {
     function runEnemyStep(): void {
       const enemy = getActiveUnit();
       if (!enemy || enemy.faction !== 'enemy') return;
-      const decision = decideAiAction(map, enemy, units);
-      const now = performance.now();
 
-      if (decision.type === 'move') {
-        const dest = decision.path.at(-1);
-        if (dest) {
-          units = units.map((u) =>
-            u.id === enemy.id
-              ? {
-                  ...u,
-                  pos: dest,
-                  apRemaining: u.apRemaining - decision.apCost,
-                  apSpentThisTurn: u.apSpentThisTurn + decision.apCost,
-                }
-              : u,
-          );
-          const react = evaluateReactions(map, units, 'enemy_moves', enemy.id, dest);
-          units = react.units;
-          if (react.events.length > 0) {
-            audio.playSfx('overwatch');
-            vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+      try {
+        const decision = decideAiAction(map, enemy, units);
+        const now = performance.now();
+
+        if (decision.type === 'escape') {
+          const victimId = enemy.carryingUnitId;
+          units = units.filter((u) => u.id !== enemy.id && u.id !== victimId);
+          statusMessage = `${enemy.name} escaped with an abducted villager!`;
+          selectNextUnitAfterRemoval();
+          return;
+        }
+
+        if (decision.type === 'pickup') {
+          const victim = units.find((u) => u.id === decision.targetId);
+          if (victim) {
+            const picked = pickupDownedUnit(enemy, victim, decision.apCost);
+            units = units.map((u) => {
+              if (u.id === enemy.id) return picked.carrier;
+              if (u.id === victim.id) return picked.target;
+              return u;
+            });
+            vfx.spawnFloatingText(enemy.pos, 'ABDUCTED!', '#f59e0b', now);
+            statusMessage = `${enemy.name} picked up ${victim.name} and is fleeing!`;
           }
+          refreshUi();
+          window.setTimeout(() => runEnemyStep(), 280);
+          return;
         }
-        refreshUi();
-        window.setTimeout(() => runEnemyStep(), 280);
-        return;
-      }
 
-      if (decision.type === 'attack') {
-        const target = units.find((u) => u.id === decision.targetId);
-        if (target) {
-          const outcome = resolveAttack(map, enemy, target, BOW_SKILL, rng, {
-            nonLethalDowned: target.faction === 'player' || target.faction === 'npc',
-          });
-          units = units.map((u) => {
-            if (u.id === enemy.id) return outcome.attacker;
-            if (u.id === target.id) return outcome.defender;
-            return u;
-          });
-          audio.playSfx(outcome.hit ? 'hit' : 'miss');
-          vfx.spawnProjectile(enemy.pos, target.pos, '#f87171', now);
-          vfx.spawnFloatingText(
-            target.pos,
-            outcome.hit ? `-${outcome.damage}` : 'MISS',
-            outcome.hit ? '#ef4444' : '#94a3b8',
-            now,
-          );
+        if (decision.type === 'move') {
+          const dest = decision.path.at(-1);
+          if (dest) {
+            units = units.map((u) =>
+              u.id === enemy.id
+                ? {
+                    ...u,
+                    pos: dest,
+                    apRemaining: u.apRemaining - decision.apCost,
+                    apSpentThisTurn: u.apSpentThisTurn + decision.apCost,
+                  }
+                : u,
+            );
+            units = syncCarriedUnitPosition(units, enemy.id);
+            const react = evaluateReactions(map, units, 'enemy_moves', enemy.id, dest);
+            units = react.units;
+            if (react.events.length > 0) {
+              audio.playSfx('overwatch');
+              vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+            }
+          }
+          refreshUi();
+          window.setTimeout(() => runEnemyStep(), 280);
+          return;
         }
-        refreshUi();
-        window.setTimeout(() => runEnemyStep(), 280);
-        return;
+
+        if (decision.type === 'attack') {
+          const target = units.find((u) => u.id === decision.targetId);
+          const skill =
+            enemy.role === 'ranged' || enemy.role === 'caster' ? BOW_SKILL : ENEMY_MELEE_SKILL;
+          if (target) {
+            const outcome = resolveAttack(map, enemy, target, skill, rng, {
+              nonLethalDowned: target.faction === 'player' || target.faction === 'npc',
+            });
+            units = units.map((u) => {
+              if (u.id === enemy.id) return outcome.attacker;
+              if (u.id === target.id) return outcome.defender;
+              return u;
+            });
+            audio.playSfx(outcome.hit ? 'hit' : 'miss');
+            if (enemy.role === 'ranged' || enemy.role === 'caster') {
+              vfx.spawnProjectile(enemy.pos, target.pos, '#f87171', now);
+            }
+            vfx.spawnFloatingText(
+              target.pos,
+              outcome.hit ? `-${outcome.damage}` : 'MISS',
+              outcome.hit ? '#ef4444' : '#94a3b8',
+              now,
+            );
+          }
+          refreshUi();
+          window.setTimeout(() => runEnemyStep(), 280);
+          return;
+        }
+      } catch {
+        // Guard against any edge-case AI error so the turn loop never freezes.
       }
 
       handleEndTurn();
