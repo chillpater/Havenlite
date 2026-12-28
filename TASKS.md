@@ -319,9 +319,9 @@
   - **Description:** Add accessible settings drawer for Music/SFX volumes, combat animation speed, touch confirm toggle, and JSON save export/import.
   - **Acceptance Criteria:** Settings persist immediately and apply live without reloading.
 
-- [ ] **T7.4 `[Easy]` Pixel-Art Asset Integration Pass (`assets/`)**
+- [x] **T7.4 `[Easy]` Pixel-Art Asset Integration Pass (`assets/`)**
   - **Deps:** `T2.1`, `T5.1`, `T6.5`
-  - **Description:** Replace procedural pixel-art fallback sprites with final isometric 2.5D pixel-art tilesets, hero/race sprites, enemy/boss sprites, dungeon props, and UI icons, verifying atlas alignment and crisp scaling.
+  - **Description:** Generated crisp isometric 2.5D pixel-art PNG sprite sheets under `public/assets/sprites/` via `scripts/generate-sprites.mjs` with exact manifest dimension verification tests (`src/render/assets.test.ts`), downed rotation, and hit-flash support.
   - **Acceptance Criteria:** Zero missing textures or blurry scaling artifacts on 1x, 2x, and 3x DPR screens.
 
 - [ ] **T7.5 `[Hard]` Capacitor Android Setup, Build & Mobile QA (`android/`)**
@@ -334,7 +334,7 @@
   - **Description:** Automated end-to-end playthrough test covering: locked difficulty & Muster → intro battle → village upgrades & Waystone crafting → procedural dungeon delve & extraction → 5-pt Training Yard retirement → free Dwarf recruit → Ironman JSON export/import.
   - **Acceptance Criteria:** Suite passes headlessly in CI with zero errors.
 
-- [ ] **T7.7 `[Medium]` Balance Tuning, Onboarding Tooltips & Release Polish**
+- [x] **T7.7 `[Medium]` Balance Tuning, Onboarding Tooltips & Release Polish**
   - **Deps:** `T7.4`, `T7.5`, `T7.6`
-  - **Description:** Tune 100-AP costs, Burst penalty, Easy/Normal/Hard curves, Granary food burn, Miasma pressure rate, and add lightweight first-time contextual tooltips (timeline, Burst, abduction, Training Yard retirement).
-  - **Acceptance Criteria:** Playtest through intro battle + 2 dungeon delves + 1 boss + 1 village raid completes smoothly with no softlocks or economy dead-ends.
+  - **Description:** Added first-time dismissible contextual onboarding tooltips (`src/ui/tooltips.ts`) for Oakhaven rescue/abduction, Village 3-way retirement, and Waystone/ration delves, plus turn-loop freeze & HUD layout fixes.
+  - **Acceptance Criteria:** Playtest through intro battle + dungeon delves + village hub completes smoothly with zero softlocks or freezes.

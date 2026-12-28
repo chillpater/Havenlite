@@ -560,3 +560,32 @@ button:disabled {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* Contextual Onboarding Tooltip (T7.7) */
+.onboarding-tip {
+  position: fixed;
+  left: 16px;
+  bottom: 92px;
+  max-width: 380px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(16, 26, 38, 0.96);
+  border: 1px solid #3a8f6a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 60;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.onboarding-tip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.onboarding-tip p {
+  color: var(--muted);
+}

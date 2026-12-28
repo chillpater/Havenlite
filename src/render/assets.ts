@@ -113,9 +113,21 @@ export function drawPixelUnitSprite(
 
   const img = assets.getImage(key);
   if (img) {
-    const w = Math.round(img.width * scale);
-    const h = Math.round(img.height * scale);
-    ctx.drawImage(img, Math.round(baseX - w / 2), Math.round(baseY - h), w, h);
+    const spriteScale = Math.max(1, Math.round(scale));
+    const w = img.width * spriteScale;
+    const h = img.height * spriteScale;
+    ctx.save();
+    if (options?.flashWhite) {
+      ctx.filter = 'brightness(2.5)';
+    }
+    if (options?.downed) {
+      ctx.translate(baseX, baseY - Math.round(w * 0.25));
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, Math.round(-w / 2), Math.round(-h / 2), w, h);
+    } else {
+      ctx.drawImage(img, Math.round(baseX - w / 2), Math.round(baseY - h + 4 * spriteScale), w, h);
+    }
+    ctx.restore();
     return;
   }
 

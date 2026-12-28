@@ -63,6 +63,7 @@ import { SkillTreeUi } from './ui/skillTreeUi';
 import { StoryVictoryUi } from './ui/storyVictoryUi';
 import { TimelineBar } from './ui/timelineBar';
 import { TitleScreen } from './ui/titleScreen';
+import { OnboardingTooltips } from './ui/tooltips';
 import { VillageHubUi } from './ui/villageHub';
 
 type ActionMode = 'move' | 'strike' | 'bow' | 'send_safe';
@@ -106,11 +107,13 @@ function bootstrap(): void {
   void assets.preloadAll();
   const saves = new SaveManager();
   const audio = new AudioManager();
+  const tips = new OnboardingTooltips();
 
   let activeScreenCleanup: (() => void) | null = null;
   let itemUid = 1;
 
   function clearScreen(): void {
+    tips.dismiss();
     activeScreenCleanup?.();
     activeScreenCleanup = null;
     appRoot?.replaceChildren();
@@ -323,6 +326,7 @@ function bootstrap(): void {
     appRoot.appendChild(settingsBtn);
 
     hub.render(currentSave.village, currentSave.mode, currentSave.difficulty);
+    tips.showOnce(appRoot, 'village_retirement');
     activeScreenCleanup = () => {
       hub.destroy();
       settingsBtn.remove();
@@ -861,6 +865,7 @@ function bootstrap(): void {
     window.addEventListener('resize', resize);
     resize();
     loadFloor(startFloor);
+    tips.showOnce(appRoot, 'waystone_delve');
 
     const frame = (nowMs: number): void => {
       renderIsoScene({
@@ -1448,6 +1453,7 @@ function bootstrap(): void {
     window.addEventListener('resize', resize);
     resize();
     refreshUi();
+    tips.showOnce(appRoot, 'oakhaven_rescue');
 
     const frame = (nowMs: number): void => {
       renderIsoScene({
