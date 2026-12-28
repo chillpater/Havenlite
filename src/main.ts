@@ -663,8 +663,45 @@ function bootstrap(): void {
       modal.render(expedition, currentHeroes, save.mode, save.difficulty);
     }
 
+    let turnEpoch = 0;
+    let aiStepsThisTurn = 0;
+    const MAX_AI_STEPS_PER_TURN = 6;
+
     function handleEndTurn(): void {
       if (!activeUnitId) return;
+      turnEpoch += 1;
+      aiStepsThisTurn = 0;
+
+      const livingPlayers = expedition.combat.units.filter(
+        (u) => (u.faction === 'player' || u.faction === 'summon') && u.hp > 0 && !u.downed,
+      );
+      if (livingPlayers.length === 0) {
+        expedition.fallenHeroIds = [...expedition.squadHeroIds];
+        const fin = finalizeExpeditionToVillage(expedition, currentHeroes, save.village);
+        const nextSave: SaveFile = {
+          ...save,
+          rngState: rng.getState(),
+          village: fin.village,
+          activeExpedition: null,
+        };
+        saves.saveSlot(nextSave);
+        if (appRoot) {
+          const debrief = new DebriefUi(appRoot, () => {
+            debrief.destroy();
+            showVillageHub(nextSave);
+          });
+          debrief.renderDebrief({
+            deepestFloorThisRun: expedition.currentFloor,
+            extractedGold: 0,
+            extractedItemCount: 0,
+            survivingNames: [],
+            fallenNames: currentHeroes.map((h) => h.name),
+            fullWipe: true,
+          });
+        }
+        return;
+      }
+
       if (isFloorClearedOfHostiles(expedition.combat.units, thirdPartyMeta)) {
         openFloorTransitionModal();
         return;
@@ -679,15 +716,22 @@ function bootstrap(): void {
       overlays.previewPath = [];
       refreshUi();
 
+      const epoch = turnEpoch;
       const next = getActiveUnit();
       if (next && (next.faction === 'enemy' || next.faction === 'unaligned')) {
-        window.setTimeout(() => runEnemyStep(), 280);
+        window.setTimeout(() => runEnemyStep(epoch), 280);
       }
     }
 
-    function runEnemyStep(): void {
+    function runEnemyStep(epoch: number): void {
+      if (epoch !== turnEpoch) return;
       const enemy = getActiveUnit();
       if (!enemy || (enemy.faction !== 'enemy' && enemy.faction !== 'unaligned')) return;
+      if (aiStepsThisTurn >= MAX_AI_STEPS_PER_TURN) {
+        handleEndTurn();
+        return;
+      }
+      aiStepsThisTurn += 1;
 
       try {
         const decision = decideAiAction(expedition.map, enemy, expedition.combat.units);
@@ -720,7 +764,7 @@ function bootstrap(): void {
             }
           }
           refreshUi();
-          window.setTimeout(() => runEnemyStep(), 260);
+          window.setTimeout(() => runEnemyStep(epoch), 260);
           return;
         }
 
@@ -744,7 +788,7 @@ function bootstrap(): void {
             );
           }
           refreshUi();
-          window.setTimeout(() => runEnemyStep(), 260);
+          window.setTimeout(() => runEnemyStep(epoch), 260);
           return;
         }
       } catch {
@@ -843,6 +887,8 @@ function bootstrap(): void {
       },
       onConfirmTile: handleConfirmTile,
       onHotkey: (key) => {
+        const active = getActiveUnit();
+        if (!active || active.faction !== 'player') return;
         if (key === '1') actionMode = 'move';
         else if (key === '2') actionMode = 'strike';
         else if (key === '3') actionMode = 'bow';
@@ -1041,45 +1087,67 @@ function bootstrap(): void {
       timelineBar.render(entries, units, activeUnitId);
     }
 
+    let turnEpoch = 0;
+    let aiStepsThisTurn = 0;
+    const MAX_AI_STEPS_PER_TURN = 6;
+    let battleEnded = false;
+
+    function finishIntroToVillage(): void {
+      if (battleEnded) return;
+      battleEnded = true;
+      turnEpoch += 1;
+      const survivingHeroIds = units
+        .filter((u) => u.faction === 'player' && u.hp > 0 && !u.downed)
+        .map((u) => u.sourceHeroId ?? u.id);
+      const allNpcSurviving = units
+        .filter((u) => u.faction === 'npc' && u.hp > 0 && !u.downed)
+        .map((u) => u.sourceHeroId ?? u.id);
+      const rescued = [...new Set([...rescuedNpcIds, ...allNpcSurviving])];
+      const survivorSet = new Set([...survivingHeroIds, ...rescued]);
+      const lostVillagerIds = INTRO_VILLAGERS.filter((v) => !survivorSet.has(v.id)).map(
+        (v) => v.id,
+      );
+
+      const { village } = buildInitialVillageFromIntro(choices, {
+        survivingHeroIds,
+        rescuedNpcIds: rescued,
+        lostVillagerIds,
+      });
+
+      const newSave: SaveFile = {
+        schemaVersion: SAVE_SCHEMA_VERSION,
+        slotIndex,
+        mode: config.mode,
+        difficulty: config.difficulty,
+        locked: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        deepestFloorReached: 0,
+        introCompleted: true,
+        storyCompleted: false,
+        rngState: rng.getState(),
+        village,
+        activeExpedition: null,
+      };
+      saves.saveSlot(newSave);
+      audio.playSfx('victory');
+      showVillageHub(newSave);
+    }
+
     function checkBattleEnd(): boolean {
+      if (battleEnded) return true;
       const livingEnemies = units.filter((u) => u.faction === 'enemy' && u.hp > 0);
       if (livingEnemies.length === 0) {
-        const survivingHeroIds = units
-          .filter((u) => u.faction === 'player' && u.hp > 0 && !u.downed)
-          .map((u) => u.sourceHeroId ?? u.id);
-        const allNpcSurviving = units
-          .filter((u) => u.faction === 'npc' && u.hp > 0 && !u.downed)
-          .map((u) => u.sourceHeroId ?? u.id);
-        const rescued = [...new Set([...rescuedNpcIds, ...allNpcSurviving])];
-        const survivorSet = new Set([...survivingHeroIds, ...rescued]);
-        const lostVillagerIds = INTRO_VILLAGERS.filter((v) => !survivorSet.has(v.id)).map(
-          (v) => v.id,
-        );
-
-        const { village } = buildInitialVillageFromIntro(choices, {
-          survivingHeroIds,
-          rescuedNpcIds: rescued,
-          lostVillagerIds,
-        });
-
-        const newSave: SaveFile = {
-          schemaVersion: SAVE_SCHEMA_VERSION,
-          slotIndex,
-          mode: config.mode,
-          difficulty: config.difficulty,
-          locked: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          deepestFloorReached: 0,
-          introCompleted: true,
-          storyCompleted: false,
-          rngState: rng.getState(),
-          village,
-          activeExpedition: null,
-        };
-        saves.saveSlot(newSave);
-        audio.playSfx('victory');
-        showVillageHub(newSave);
+        finishIntroToVillage();
+        return true;
+      }
+      const livingPlayers = units.filter((u) => u.faction === 'player' && u.hp > 0 && !u.downed);
+      if (livingPlayers.length === 0) {
+        battleEnded = true;
+        turnEpoch += 1;
+        statusMessage = 'All defenders fell! Returning to Oakhaven Muster to retry...';
+        refreshUi();
+        window.setTimeout(() => showMusterScreen(slotIndex, config), 1400);
         return true;
       }
       return false;
@@ -1174,8 +1242,11 @@ function bootstrap(): void {
     }
 
     function handleEndTurn(): void {
-      if (!activeUnitId) return;
+      if (battleEnded || !activeUnitId) return;
       if (checkBattleEnd()) return;
+      turnEpoch += 1;
+      aiStepsThisTurn = 0;
+
       const res = advanceTurn(units, activeUnitId);
       units = res.units.map((u) =>
         u.id === res.nextActiveUnitId ? expireReactionOnTurnStart(u) : u,
@@ -1186,16 +1257,19 @@ function bootstrap(): void {
       overlays.previewPath = [];
       refreshUi();
 
+      const epoch = turnEpoch;
       const next = getActiveUnit();
       if (next?.faction === 'npc') {
-        window.setTimeout(() => runNpcTurn(), 220);
+        window.setTimeout(() => runNpcTurn(epoch), 220);
       } else if (next?.faction === 'enemy') {
-        window.setTimeout(() => runEnemyStep(), 300);
+        window.setTimeout(() => runEnemyStep(epoch), 300);
       }
     }
 
     function selectNextUnitAfterRemoval(): void {
       if (checkBattleEnd()) return;
+      turnEpoch += 1;
+      aiStepsThisTurn = 0;
       const ordered = getOrderedActiveUnits(units);
       const next = ordered[0] ?? null;
       activeUnitId = next ? next.id : null;
@@ -1204,14 +1278,16 @@ function bootstrap(): void {
       overlays.previewPath = [];
       refreshUi();
 
+      const epoch = turnEpoch;
       if (next?.faction === 'npc') {
-        window.setTimeout(() => runNpcTurn(), 220);
+        window.setTimeout(() => runNpcTurn(epoch), 220);
       } else if (next?.faction === 'enemy') {
-        window.setTimeout(() => runEnemyStep(), 300);
+        window.setTimeout(() => runEnemyStep(epoch), 300);
       }
     }
 
-    function runNpcTurn(): void {
+    function runNpcTurn(epoch: number): void {
+      if (battleEnded || epoch !== turnEpoch) return;
       const npc = getActiveUnit();
       if (!npc || npc.faction !== 'npc') return;
       if (npc.fleeingToSafety) {
@@ -1228,9 +1304,15 @@ function bootstrap(): void {
       handleEndTurn();
     }
 
-    function runEnemyStep(): void {
+    function runEnemyStep(epoch: number): void {
+      if (battleEnded || epoch !== turnEpoch) return;
       const enemy = getActiveUnit();
       if (!enemy || enemy.faction !== 'enemy') return;
+      if (aiStepsThisTurn >= MAX_AI_STEPS_PER_TURN) {
+        handleEndTurn();
+        return;
+      }
+      aiStepsThisTurn += 1;
 
       try {
         const decision = decideAiAction(map, enemy, units);
@@ -1257,7 +1339,7 @@ function bootstrap(): void {
             statusMessage = `${enemy.name} picked up ${victim.name} and is fleeing!`;
           }
           refreshUi();
-          window.setTimeout(() => runEnemyStep(), 280);
+          window.setTimeout(() => runEnemyStep(epoch), 280);
           return;
         }
 
@@ -1283,7 +1365,7 @@ function bootstrap(): void {
             }
           }
           refreshUi();
-          window.setTimeout(() => runEnemyStep(), 280);
+          window.setTimeout(() => runEnemyStep(epoch), 280);
           return;
         }
 
@@ -1311,8 +1393,9 @@ function bootstrap(): void {
               now,
             );
           }
+          if (checkBattleEnd()) return;
           refreshUi();
-          window.setTimeout(() => runEnemyStep(), 280);
+          window.setTimeout(() => runEnemyStep(epoch), 280);
           return;
         }
       } catch {
@@ -1428,13 +1511,17 @@ function bootstrap(): void {
       },
       onConfirmTile: handleConfirmTile,
       onHotkey: (key) => {
+        const active = getActiveUnit();
+        if (key === 'r' || key === 'R') {
+          camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
+          return;
+        }
+        if (!active || active.faction !== 'player') return;
         if (key === '1') actionMode = 'move';
         else if (key === '2') actionMode = 'strike';
         else if (key === '3') actionMode = 'bow';
         else if (key === '4') actionMode = 'send_safe';
-        else if (key === 'r' || key === 'R') {
-          camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
-        } else if (key === ' ' || key === 'Enter') {
+        else if (key === ' ' || key === 'Enter') {
           handleEndTurn();
           return;
         }

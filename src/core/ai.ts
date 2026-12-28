@@ -212,6 +212,8 @@ export function decideAiAction(
       for (const entry of reachable.values()) {
         if (!canAttackTarget(entry.pos, primaryTarget)) continue;
         const cov = getDirectionalCover(map, primaryTarget.pos, entry.pos);
+        // If we can already fire from here, only spend AP moving to a tile that actually grants cover.
+        if (canFireNow && cov === 'none') continue;
         const covScore = cov === 'full' ? 40 : cov === 'half' ? 20 : 0;
         const distScore = manhattanDistance(entry.pos, primaryTarget.pos) * 2;
         const score = covScore + distScore - entry.apCost * 0.2;

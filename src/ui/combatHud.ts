@@ -102,7 +102,13 @@ export class CombatHud {
           }
         </div>
         <div class="action-strip">${actionsHtml}</div>
-        <button class="hud-end-btn" data-end-turn="1">End Turn</button>
+        <button
+          class="hud-end-btn"
+          data-end-turn="1"
+          ${!unit || unit.faction !== 'player' ? 'disabled' : ''}
+        >
+          End Turn
+        </button>
       </div>
     `;
 
