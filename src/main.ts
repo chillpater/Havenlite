@@ -178,7 +178,7 @@ function bootstrap(): void {
         name: role === 'snatcher' ? 'Snatcher' : role === 'ranged' ? 'Slinger' : 'Brute',
         faction: 'enemy',
         role,
-        family: 'goblins',
+        family: 'goblinoids',
         pos: { ...spawn },
         hp: maxHp,
         maxHp,

@@ -159,20 +159,24 @@ export interface Hero {
 }
 
 export type MonsterFamilyId =
-  | 'goblins' // Floors 1–10
-  | 'cave_beasts' // Floors 11–20
-  | 'blighted_undead' // Floors 21–30
-  | 'fungal_kin' // Floors 31–40
-  | 'miasma_cultists' // Floors 41–50
-  | 'iron_constructs' // Floors 51–60
-  | 'shadow_stalkers' // Floors 61–70
-  | 'corrupted_giants' // Floors 71–80
-  | 'void_weavers' // Floors 81–90
-  | 'abyssal_horrors'; // Floors 91–100
+  | 'goblinoids' // Floors 1–10: goblins, orcs, hobgoblins
+  | 'werebeasts' // Floors 11–20: wererats, werewolves, werebears
+  | 'reptiles' // Floors 21–30: giant lizards, lizardfolk, snakefolk
+  | 'fungoloids' // Floors 31–40: mushroom folk, cordyceps hosts
+  | 'trolls_hags' // Floors 41–50: trolls, hags
+  | 'spiders' // Floors 51–60: giant spiders, spiderfolk
+  | 'dragon_spawn' // Floors 61–70: kobolds, half-dragons, drakes
+  | 'fiends' // Floors 71–80: demons, devils
+  | 'aberrations' // Floors 81–90: eldritch horrors
+  | 'core_mix'; // Floors 91–100+: approaching the core (mix of all)
+
+export type ThirdPartyMonsterKind = 'slime' | 'undead' | 'elemental';
+
+export type ElementType = 'physical' | 'frost' | 'fire' | 'earth' | 'air' | 'light' | 'dark';
 
 export type EnemyRole = 'snatcher' | 'ranged' | 'brute' | 'caster' | 'leader' | 'minion' | 'boss';
 
-export type UnitFaction = 'player' | 'enemy' | 'npc' | 'summon';
+export type UnitFaction = 'player' | 'enemy' | 'npc' | 'summon' | 'unaligned';
 
 export type StatusEffectId =
   'poison' | 'miasma_burn' | 'guard' | 'smoke_evade' | 'stun' | 'starving' | 'chilled' | 'burning';

@@ -139,10 +139,31 @@
 - **Gear Scaling, Loot & Crafting:**
   - **Dungeon Loot is King:** Rare and top-tier gear is found in **dungeon chests** and dropped by **bosses**.
   - **Smithy Crafting:** Upgrading the Smithy allows crafting stronger baseline gear using rare materials, **but crafted gear never surpasses top dungeon-found gear**.
-- **10 Depth-Banded Monster Families & Bosses:**
-  - **10 Monster Families**, rotating every **10 floors** (Floors 1–10, 11–20, …, 91–100).
-  - **Mixed Tactical Encounters:** Stronger, intelligent monsters may appear leading/accompanied by weaker monsters as minions.
-  - **Milestone Bosses:** Boss encounters occur every **5–7 dungeon floors**.
+- **10 Depth-Banded Monster Families (Rotating Every 10 Floors):**
+  - Each band features **3–4 core unit types** (Minion/Skirmisher, Ranged/Caster, Brute, Intelligent Leader), **1–2 Bosses**, **±30% elemental weaknesses/resistances** across the 6 magic schools, and **1 signature family trait**:
+    1. **F1–10 · Goblinoids** (goblins, orcs, hobgoblins) — abduction/flanking & pack tactics.
+    2. **F11–20 · Werebeasts** (wererats, werewolves, werebears) — blood frenzy & bleed scaling.
+    3. **F21–30 · Reptiles** (giant lizards, lizardfolk, snakefolk) — poison resistance & Fog ambush; weak to Frost.
+    4. **F31–40 · Fungoloids** (mushroom folk, cordyceps-controlled hosts) — death spore clouds/miasma; weak to Fire.
+    5. **F41–50 · Trolls & Hags** (trolls, hags) — Troll HP regeneration halted by Fire; Hag hexes.
+    6. **F51–60 · Spiders** (giant spiders, spiderfolk) — web/snare tiles & poison.
+    7. **F61–70 · Dragon Spawn** (kobolds, half-dragons, drakes) — elemental breath & armored scales.
+    8. **F71–80 · Fiends** (demons/devils) — Fire/Dark resist, weak to Light/Frost; burn & corruption.
+    9. **F81–90 · Aberrations / Eldritch** — CT/timeline warp & sanity/status disruption.
+    10. **F91–100 · Approaching the Core** — mixed elite squads from all families.
+  - **Endless Mode (>Floor 100):** **Full Chaos Mix** blending leaders & minions from all 10 families with escalating stats.
+- **3rd-Party / Unaligned Monsters (Can Appear on Any Floor · 3-Way Combat):**
+  - **Slimes:** Unaligned; **ignore Fungoloids**; become hostile to *anything* that gets too close.
+  - **Undead:** Unaligned unless controlled by an enemy shaman/necromancer; **hostile to everything** (heroes and dungeon monsters alike); weak to Light.
+  - **Elementals:** Unaligned unless controlled by a summoner; **become hostile when magic is cast**.
+  - **3-Way Rules:** Unaligned monsters fight whoever triggers them (including dungeon enemies!). Peaceful/untriggered Slimes & Elementals do **not** block floor-clear; hostile threats do.
+- **Intelligent Leaders & Mixed Boss Archetypes (Every 5–7 Floors):**
+  - **Leader Mechanics:** Rally/Focus-Fire orders, Morale Break on Leader death, 100-AP Timeline Manipulation (haste minions / delay heroes), and Summoning/Reinforcements on cooldown.
+  - **Boss Variety:** Most milestone bosses are supercharged Leaders commanding mixed pods, alongside signature encounters:
+    - **Troll Queen (F41–50):** Multi-phase bloated spawner that **bursts if she takes too much non-magical damage**, transforming the fight.
+    - **Dragon Spawn Boss (F61–70):** Massive **solo monster** titan.
+    - **Eldritch Boss (F81–90):** **Ritual timer** — racing to stop a near-impossible mega-boss summon.
+    - **Floor 100 Final Boss (Normal/Hard): The Dungeon Core** — an intelligent crystal that spawns a **random monster from any family every round**, with all summons (even normally unaligned types) aligned against the heroes.
 
 ---
 

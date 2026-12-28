@@ -216,47 +216,47 @@
 
 ## Milestone 5: Procedural Dungeon, Story Finale, Enemies & Bosses
 
-- [ ] **T5.1 `[Easy]` 10 Depth-Banded Monster Families & Boss Catalog (`src/data/enemies.ts`)**
+- [x] **T5.1 `[Easy]` 10 Depth-Banded Monster Families & Boss Catalog (`src/data/enemies.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Define **10 monster families** rotating every **10 dungeon floors** (Floors 1–10, 11–20, …, 91–100), Intelligent Leader + Minion pairing rules, milestone Bosses (every 5–7 floors), and the Floor 50 / Floor 100 Story climax encounters.
   - **Acceptance Criteria:** Every enemy has 100-AP stats, AI role, loot table, and 10-floor depth band configured.
 
-- [ ] **T5.2 `[Easy]` Interactive Dungeon Objects Catalog (`src/data/dungeonObjects.ts`)**
+- [x] **T5.2 `[Easy]` Interactive Dungeon Objects Catalog (`src/data/dungeonObjects.ts`)**
   - **Deps:** `T0.4`
   - **Description:** Define Loot Chests, Traps (spike, miasma snare, alarm), Shrines (risk/reward buffs or heals), and Miasma Vents (periodic hazard emitters that can be sealed/triggered).
   - **Acceptance Criteria:** All object types specify AP interaction cost, visibility in Fog of War, and effect payloads.
 
-- [ ] **T5.3 `[Hard]` Fully Procedural Dungeon Floor Generator (`src/core/procgen.ts`)**
+- [x] **T5.3 `[Hard]` Fully Procedural Dungeon Floor Generator (`src/core/procgen.ts`)**
   - **Deps:** `T1.1`, `T1.2`, `T5.1`, `T5.2`
   - **Description:** Generate playable tactical grids from scratch per floor: connected rooms & corridors, tactical cover placement, miasma pockets, interactive objects, Entrance/extraction zone, Stairs down, and guaranteed path connectivity.
   - **Acceptance Criteria:** Fuzz test across 500 random seeds verifies 100% connectivity from Entrance to Stairs, valid cover density, and zero stuck spawns.
 
-- [ ] **T5.4 `[Medium]` Interactive Object Resolution & Traps (`src/core/interactions.ts`)**
+- [x] **T5.4 `[Medium]` Interactive Object Resolution & Traps (`src/core/interactions.ts`)**
   - **Deps:** `T1.7`, `T5.2`, `T5.3`
   - **Description:** Wire chest looting, trap triggering/disarming, shrine activation, and miasma vent behavior into combat turns and Fog of War.
   - **Acceptance Criteria:** Unit tests verify trap triggers on movement, chest loot additions to personal bag/Cart, and vent miasma spread.
 
-- [ ] **T5.5 `[Hard]` Encounter Spawner & Leader/Minion Squad Builder (`src/core/encounters.ts`)**
+- [x] **T5.5 `[Hard]` Encounter Spawner & Leader/Minion Squad Builder (`src/core/encounters.ts`)**
   - **Deps:** `T1.1`, `T5.1`, `T5.3`
   - **Description:** Populate procedural floors with depth-appropriate enemy pods from the current 10-floor family, pairing stronger intelligent leaders with weaker minions, generating dedicated Boss arenas every 5–7 floors, and guaranteeing the Story Mode climax triggers on Floor 50 (Easy) or Floor 100 (Normal/Hard).
   - **Acceptance Criteria:** Encounter budgets scale smoothly with floor depth and locked difficulty; bosses appear reliably every 5–7 floors and on Story Mode final floors.
 
-- [ ] **T5.6 `[Hard]` Push-Your-Luck Expedition, Waystone & Extraction Flow (`src/core/expedition.ts`)**
+- [x] **T5.6 `[Hard]` Push-Your-Luck Expedition, Waystone & Extraction Flow (`src/core/expedition.ts`)**
   - **Deps:** `T3.1`, `T4.5`, `T5.3`, `T5.5`
   - **Description:** Manage multi-floor delves: per-floor Granary food ration consumption (with ~15–20% partial HP recovery; starvation/forced extract when empty), **Waystone** floor-memory recording/delve-jump/high-AP combat emergency escape (lost if unrecovered on death), full-clear auto-exit, **individual Stairs staging** (hero leaves fight safely and waits for squad), **individual Entrance extraction** (early full-squad extract raises Miasma Pressure), permanent hero death, and extraction rules.
   - **Acceptance Criteria:** Unit tests verify ration burn/healing, Waystone memory & escape, Stairs staging without two-floor combat, early-extract Miasma spike, and loot/Cart extraction rules.
 
-- [ ] **T5.7 `[Medium]` Expedition HUD, Loot Bag & Floor Transition UI (`src/ui/expeditionUi.ts`)**
+- [x] **T5.7 `[Medium]` Expedition HUD, Loot Bag & Floor Transition UI (`src/ui/expeditionUi.ts`)**
   - **Deps:** `T5.6`
   - **Description:** Build food/ration meter, current floor indicator (showing `/50` or `/100` in Story Mode), personal bag + Cart capacity bars, Waystone jump selector at delve start, and the between-floor modal ("Descend Deeper" vs. "Extract to Village").
   - **Acceptance Criteria:** Players clearly see remaining rations, carry capacity, Waystone remembered floors, and risk/reward before descending.
 
-- [ ] **T5.8 `[Medium]` Boss Encounter UI & Telegraphing (`src/ui/bossUi.ts`)**
+- [x] **T5.8 `[Medium]` Boss Encounter UI & Telegraphing (`src/ui/bossUi.ts`)**
   - **Deps:** `T2.7`, `T5.5`
   - **Description:** Add boss health bar, phase indicators, and clear ground/timeline telegraphs for boss special abilities.
   - **Acceptance Criteria:** Boss telegraphs are unmistakable on both desktop and mobile screens.
 
-- [ ] **T5.9 `[Medium]` Story Mode Climaxes (Easy→Normal Wave & Normal/Hard→Endless 4-Hero Epilogue) (`src/ui/storyVictoryUi.ts`)**
+- [x] **T5.9 `[Medium]` Story Mode Climaxes (Easy→Normal Wave & Normal/Hard→Endless 4-Hero Epilogue) (`src/ui/storyVictoryUi.ts`)**
   - **Deps:** `T5.6`, `T6.4`, `T6.7`
   - **Description:** Implement both Story Mode endings: (1) **Easy Floor 50** triggers the massive village-destroying monster wave, scores defense performance into carry-over bonuses, and restarts the playthrough in **Normal difficulty**; (2) **Normal/Hard Floor 100** shows the miasma-clearing story exposition, lets the player select **4 carry-over heroes**, and launches a **new Endless Mode playthrough** in a fresh village.
   - **Acceptance Criteria:** Both transitions preserve exact carry-over state (defense bonuses for Easy→Normal; 4 chosen heroes with their stats/skill trees/gear for Normal/Hard→Endless).
