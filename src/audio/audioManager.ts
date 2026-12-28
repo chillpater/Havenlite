@@ -34,10 +34,10 @@ export class AudioManager {
   }
 
   private loadSettings(): AudioSettings {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return { musicVolume: 0.35, sfxVolume: 0.6, muted: false };
-    }
     try {
+      if (typeof window === 'undefined' || !window.localStorage) {
+        return { musicVolume: 0.35, sfxVolume: 0.6, muted: false };
+      }
       const raw = window.localStorage.getItem(SETTINGS_KEY);
       if (!raw) return { musicVolume: 0.35, sfxVolume: 0.6, muted: false };
       const parsed = JSON.parse(raw) as Partial<AudioSettings>;
@@ -52,8 +52,12 @@ export class AudioManager {
   }
 
   private persistSettings(): void {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+      }
+    } catch {
+      // Ignore storage errors in sandboxed preview iframes.
     }
   }
 

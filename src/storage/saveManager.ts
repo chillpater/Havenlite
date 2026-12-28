@@ -23,8 +23,15 @@ class MemoryStorageBackend implements StorageBackend {
 }
 
 function getDefaultBackend(): StorageBackend {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const probeKey = '__havenlite_storage_probe__';
+      window.localStorage.setItem(probeKey, '1');
+      window.localStorage.removeItem(probeKey);
+      return window.localStorage;
+    }
+  } catch {
+    // Sandboxed iframe / private storage mode — fall back cleanly to in-memory storage.
   }
   return new MemoryStorageBackend();
 }
