@@ -1,3 +1,4 @@
+import { MONSTER_FAMILIES } from '../data/enemies';
 import { manhattanDistance } from './grid';
 import {
   COVER_DEFENSE_BONUS,
@@ -10,9 +11,12 @@ import {
   MAX_AP_PER_TURN,
   type CombatUnit,
   type GridPos,
+  type MagicTreeId,
   type MapState,
   type StatusEffectId,
 } from './types';
+
+export type ElementalAffinityResult = 'weak' | 'resist' | 'neutral';
 
 export interface SkillAttackSpec {
   id: string;
@@ -23,6 +27,8 @@ export interface SkillAttackSpec {
   baseAccuracy: number; // e.g. 85 = 85%
   critChance: number; // e.g. 10 = 10%
   isMagic?: boolean;
+  /** Optional elemental school for ±30% monster family affinity checks. */
+  elementalSchool?: MagicTreeId;
   /** True if hitting forces an abductor to drop a carried unit. */
   forcesDrop?: boolean;
   appliesStatus?: {
@@ -32,11 +38,18 @@ export interface SkillAttackSpec {
   };
 }
 
+export interface AttackPreview {
+  hitChance: number;
+  minDamage: number;
+  maxDamage: number;
+}
+
 export interface AttackOutcome {
   hit: boolean;
   crit: boolean;
   damage: number;
   hitChance: number;
+  affinity: ElementalAffinityResult;
   forcedDrop: boolean;
   defenderDowned: boolean;
   defenderKilled: boolean;
@@ -66,6 +79,42 @@ export function applyStatusEffect(
 
 export function getStatusMagnitude(unit: CombatUnit, id: StatusEffectId): number {
   return unit.statuses.find((s) => s.id === id)?.magnitude ?? 0;
+}
+
+export function evaluateElementalAffinity(
+  school: MagicTreeId | undefined,
+  defender: CombatUnit,
+): ElementalAffinityResult {
+  if (!school || !defender.family || school === 'animal_summoning') return 'neutral';
+  const band = MONSTER_FAMILIES.find((b) => b.family === defender.family);
+  if (!band) return 'neutral';
+  if (band.units.some((u) => u.weaknesses?.includes(school))) return 'weak';
+  if (band.units.some((u) => u.resistances?.includes(school))) return 'resist';
+  return 'neutral';
+}
+
+/**
+ * Computes minimal floating preview numbers (Hit % and non-crit..crit Damage range)
+ * without spoiling elemental weakness/resistance before the attack hits.
+ */
+export function computeAttackPreview(
+  map: MapState,
+  attacker: CombatUnit,
+  defender: CombatUnit,
+  spec: SkillAttackSpec,
+  options?: { bonusDamage?: number; defenderEvade?: number },
+): AttackPreview {
+  const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, defender.pos);
+  const coverPenalty = COVER_DEFENSE_BONUS[cover];
+  const smokeBonus = getStatusMagnitude(defender, 'smoke_evade');
+  const evade = (options?.defenderEvade ?? 0) + smokeBonus;
+  const hitChance = Math.max(5, Math.min(100, spec.baseAccuracy - coverPenalty - evade));
+
+  const rawDamage = spec.baseDamage + (options?.bonusDamage ?? 0);
+  const guardReduction = getStatusMagnitude(defender, 'guard');
+  const minDamage = Math.max(1, Math.round(rawDamage) - guardReduction);
+  const maxDamage = Math.max(1, Math.round(rawDamage * 1.5) - guardReduction);
+  return { hitChance, minDamage, maxDamage };
 }
 
 /**
@@ -125,6 +174,7 @@ export function resolveAttack(
       crit: false,
       damage: 0,
       hitChance,
+      affinity: 'neutral',
       forcedDrop: false,
       defenderDowned: false,
       defenderKilled: false,
@@ -136,10 +186,16 @@ export function resolveAttack(
   const critRoll = rng.nextInt(1, 100);
   const crit = critRoll <= spec.critChance;
 
+  const affinity = evaluateElementalAffinity(spec.elementalSchool, defender);
+  const affinityMultiplier = affinity === 'weak' ? 1.3 : affinity === 'resist' ? 0.7 : 1;
+
   const rawDamage = spec.baseDamage + (options?.bonusDamage ?? 0);
   const guardReduction = getStatusMagnitude(defender, 'guard');
   const critMultiplier = crit ? 1.5 : 1;
-  const finalDamage = Math.max(1, Math.round(rawDamage * critMultiplier) - guardReduction);
+  const finalDamage = Math.max(
+    1,
+    Math.round(rawDamage * critMultiplier * affinityMultiplier) - guardReduction,
+  );
 
   const newHp = Math.max(0, defender.hp - finalDamage);
   const isZero = newHp === 0;
@@ -171,6 +227,7 @@ export function resolveAttack(
     crit,
     damage: finalDamage,
     hitChance,
+    affinity,
     forcedDrop,
     defenderDowned,
     defenderKilled,

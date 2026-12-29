@@ -1,14 +1,29 @@
 import './styles.css';
 import { AudioManager } from './audio/audioManager';
 import { decideAiAction } from './core/ai';
-import { resolveAttack, type SkillAttackSpec } from './core/combat';
+import { computeAttackPreview, resolveAttack, type SkillAttackSpec } from './core/combat';
+import {
+  buildBossTimelineEvents,
+  buildHeroCombatActions,
+  DEFAULT_MELEE_SPEC,
+  DEFAULT_RANGED_SPEC,
+  findContextualInteraction,
+  formatHitFloatingText,
+  INTERACT_AP_COST,
+  OVERWATCH_AP_COST,
+  type ContextualInteraction,
+} from './core/combatActions';
 import {
   createLockedPlaythroughConfig,
   DIFFICULTY_PRESETS,
   type LockedPlaythroughConfig,
 } from './core/difficulty';
 import { isFloorClearedOfHostiles, spawnFloorEncounter } from './core/encounters';
-import { advanceToNextFloor, finalizeExpeditionToVillage } from './core/expedition';
+import {
+  advanceToNextFloor,
+  finalizeExpeditionToVillage,
+  stageHeroAtStairs,
+} from './core/expedition';
 import { computeVisionRadius, recomputeFogOfWar } from './core/fog';
 import { findPath, getReachableTiles, manhattanDistance, posKey } from './core/grid';
 import { buildInitialVillageFromIntro, type IntroMusterChoice } from './core/introFlow';
@@ -23,7 +38,7 @@ import {
   triggerNpcSendSafe,
 } from './core/objectives';
 import { generateDungeonFloor } from './core/procgen';
-import { investSkillPoint } from './core/progression';
+import { investSkillPoint, recordBattleItemUse, recordMagicScrollUse } from './core/progression';
 import { armReactionStance, evaluateReactions, expireReactionOnTurnStart } from './core/reactions';
 import { retireHero } from './core/retirement';
 import { SeededRng } from './core/rng';
@@ -47,13 +62,18 @@ import {
 import { createOakhavenIntroMap, INTRO_GOBLIN_SPAWNS, INTRO_VILLAGERS } from './data/introVillage';
 import { TacticalInputController } from './input/controller';
 import { AssetStore } from './render/assets';
-import { fitCameraToMap, renderIsoScene, type IsoCamera } from './render/isoRenderer';
+import {
+  fitCameraToMap,
+  panCameraToTile,
+  renderIsoScene,
+  type IsoCamera,
+} from './render/isoRenderer';
 import { createEmptyOverlayState, type TacticalOverlayState } from './render/overlays';
 import { VfxManager } from './render/vfx';
 import { SaveManager } from './storage/saveManager';
-import { BossUi } from './ui/bossUi';
+import { UiSettingsManager } from './storage/uiSettings';
 import { BuildingPanelsUi } from './ui/buildingPanels';
-import { CombatHud, type HudActionButton } from './ui/combatHud';
+import { CombatHud, type DockTabId, type HudActionButton } from './ui/combatHud';
 import { DebriefUi } from './ui/debriefUi';
 import { ExpeditionTransitionUi } from './ui/expeditionUi';
 import { LoadoutUi } from './ui/loadoutUi';
@@ -66,29 +86,6 @@ import { TitleScreen } from './ui/titleScreen';
 import { OnboardingTooltips } from './ui/tooltips';
 import { VillageHubUi } from './ui/villageHub';
 
-type ActionMode = 'move' | 'strike' | 'bow' | 'send_safe';
-
-const STRIKE_SKILL: SkillAttackSpec = {
-  id: 'spear_thrust',
-  apCost: 25,
-  cooldown: 0,
-  range: 2,
-  baseDamage: 9,
-  baseAccuracy: 88,
-  critChance: 15,
-  forcesDrop: true,
-};
-
-const BOW_SKILL: SkillAttackSpec = {
-  id: 'shortbow_shot',
-  apCost: 30,
-  cooldown: 0,
-  range: 5,
-  baseDamage: 8,
-  baseAccuracy: 85,
-  critChance: 20,
-};
-
 const ENEMY_MELEE_SKILL: SkillAttackSpec = {
   id: 'enemy_melee',
   apCost: 25,
@@ -99,6 +96,13 @@ const ENEMY_MELEE_SKILL: SkillAttackSpec = {
   critChance: 10,
 };
 
+const ZOOM_PRESETS = [0.75, 1.05, 1.45] as const;
+
+function nextZoomPreset(currentZoom: number): number {
+  const next = ZOOM_PRESETS.find((z) => z > currentZoom + 0.08);
+  return next ?? ZOOM_PRESETS[0];
+}
+
 function bootstrap(): void {
   const appRoot = document.getElementById('app');
   if (!appRoot) return;
@@ -107,6 +111,7 @@ function bootstrap(): void {
   void assets.preloadAll();
   const saves = new SaveManager();
   const audio = new AudioManager();
+  const uiSettings = new UiSettingsManager();
   const tips = new OnboardingTooltips();
 
   let activeScreenCleanup: (() => void) | null = null;
@@ -313,14 +318,20 @@ function bootstrap(): void {
     settingsBtn.style.zIndex = '50';
     settingsBtn.addEventListener('click', () => {
       if (!appRoot) return;
-      const modal = new SettingsUi(appRoot, audio, saves, {
-        onImportSuccess: (slot) => {
-          modal.destroy();
-          const imported = saves.loadSlot(slot);
-          if (imported) showVillageHub(imported);
+      const modal = new SettingsUi(
+        appRoot,
+        audio,
+        saves,
+        {
+          onImportSuccess: (slot) => {
+            modal.destroy();
+            const imported = saves.loadSlot(slot);
+            if (imported) showVillageHub(imported);
+          },
+          onClose: () => modal.destroy(),
         },
-        onClose: () => modal.destroy(),
-      });
+        uiSettings,
+      );
       modal.render(currentSave.slotIndex);
     });
     appRoot.appendChild(settingsBtn);
@@ -361,18 +372,57 @@ function bootstrap(): void {
 
     const vfx = new VfxManager();
     const overlays: TacticalOverlayState = createEmptyOverlayState();
-    const timelineBar = new TimelineBar(appRoot);
-    const bossUi = new BossUi(appRoot);
+    const aggroedThirdPartyIds = new Set<string>();
+    const combatLog: string[] = [];
+
+    const pushLog = (msg: string): void => {
+      statusMessage = msg;
+      combatLog.push(msg);
+      if (combatLog.length > 40) combatLog.shift();
+    };
+
+    const timelineBar = new TimelineBar(appRoot, {
+      onSelectUnit: (unitId) => {
+        const target = expedition?.combat.units.find((u) => u.id === unitId);
+        if (!target) return;
+        camera = panCameraToTile(target.pos.x, target.pos.y, camera.zoom);
+        audio.playSfx('click');
+      },
+    });
 
     let activeUnitId: string | null = null;
-    let actionMode: ActionMode = 'move';
+    let moveSelected = true;
+    let activeTab: DockTabId = 'weapon';
+    let selectedActionId: string | null = null;
+    let currentAttackSpecs = new Map<string, SkillAttackSpec>();
+    let currentContextual: ContextualInteraction | null = null;
     let hoveredApCost: number | null = null;
+    let pendingConfirmLabel: string | null = null;
     let statusMessage = '';
     let thirdPartyMeta: ReturnType<typeof spawnFloorEncounter>['thirdPartyMeta'] = [];
     let bossMeta: ReturnType<typeof spawnFloorEncounter>['bossMeta'] = null;
     let viewport = { width: window.innerWidth, height: window.innerHeight };
     let camera: IsoCamera = { x: 0, y: 0, zoom: 1 };
     let rafId = 0;
+
+    function openSettingsModal(): void {
+      if (!appRoot) return;
+      const modal = new SettingsUi(
+        appRoot,
+        audio,
+        saves,
+        {
+          onImportSuccess: (slot) => {
+            modal.destroy();
+            const imported = saves.loadSlot(slot);
+            if (imported) showVillageHub(imported);
+          },
+          onClose: () => modal.destroy(),
+        },
+        uiSettings,
+      );
+      modal.render(save.slotIndex);
+    }
 
     function loadFloor(floorNum: number): void {
       const floorGen = generateDungeonFloor(floorNum, rng);
@@ -385,6 +435,10 @@ function bootstrap(): void {
       );
       thirdPartyMeta = enc.thirdPartyMeta;
       bossMeta = enc.bossMeta;
+      aggroedThirdPartyIds.clear();
+      for (const tp of thirdPartyMeta) {
+        if (tp.hostile) aggroedThirdPartyIds.add(tp.unitId);
+      }
       audio.setMusicTheme(enc.isBossFloor ? 'boss' : 'dungeon');
 
       const heroUnits: CombatUnit[] = currentHeroes.map((h, i) => ({
@@ -425,7 +479,9 @@ function bootstrap(): void {
       };
 
       activeUnitId = heroUnits[0]?.id ?? null;
-      statusMessage = `Floor ${floorNum} · Clear hostiles or reach Stairs/Entrance.`;
+      moveSelected = true;
+      selectedActionId = null;
+      pushLog(`Floor ${floorNum} · Clear hostiles or reach Stairs/Entrance.`);
       camera = fitCameraToMap(
         floorGen.map.width,
         floorGen.map.height,
@@ -435,11 +491,101 @@ function bootstrap(): void {
       refreshUi();
     }
 
+    function getActiveUnit(): CombatUnit | null {
+      return expedition.combat.units.find((u) => u.id === activeUnitId) ?? null;
+    }
+
+    function getActiveHero(unit: CombatUnit | null): (typeof currentHeroes)[number] | null {
+      if (!unit?.sourceHeroId) return null;
+      return currentHeroes.find((h) => h.id === unit.sourceHeroId) ?? null;
+    }
+
+    function executeContextualInteraction(ctxAction: ContextualInteraction): void {
+      const active = getActiveUnit();
+      if (!active || active.faction !== 'player') return;
+      const now = performance.now();
+
+      if (ctxAction.kind === 'stairs' && active.sourceHeroId) {
+        expedition = stageHeroAtStairs(expedition, active.sourceHeroId);
+        expedition.combat.units = expedition.combat.units.filter((u) => u.id !== active.id);
+        pushLog(`${active.name} staged safely at the Stairs.`);
+        audio.playSfx('victory');
+        const remainingPlayers = expedition.combat.units.filter(
+          (u) => u.faction === 'player' && u.hp > 0 && !u.downed,
+        );
+        if (remainingPlayers.length === 0) {
+          openFloorTransitionModal();
+          return;
+        }
+        activeUnitId = getOrderedActiveUnits(expedition.combat.units)[0]?.id ?? null;
+        refreshUi();
+        return;
+      }
+
+      if (ctxAction.kind === 'entrance') {
+        pushLog(`${active.name} is at the Entrance — opening Extraction.`);
+        openFloorTransitionModal();
+        return;
+      }
+
+      if ((ctxAction.kind === 'chest' || ctxAction.kind === 'shrine') && ctxAction.targetObjectId) {
+        if (active.apRemaining < INTERACT_AP_COST) return;
+        const obj = expedition.map.objects.find((o) => o.id === ctxAction.targetObjectId);
+        if (!obj || obj.consumed) return;
+        obj.consumed = true;
+        expedition.combat.units = expedition.combat.units.map((u) =>
+          u.id === active.id
+            ? {
+                ...u,
+                apRemaining: u.apRemaining - INTERACT_AP_COST,
+                apSpentThisTurn: u.apSpentThisTurn + INTERACT_AP_COST,
+                hp:
+                  ctxAction.kind === 'shrine'
+                    ? Math.min(u.maxHp, u.hp + Math.round(u.maxHp * 0.35))
+                    : u.hp,
+              }
+            : u,
+        );
+        if (ctxAction.kind === 'chest') {
+          const goldFound = 25 + expedition.currentFloor * 5;
+          expedition.cart.loot.gold += goldFound;
+          vfx.spawnFloatingText(obj.pos, `+${goldFound}g`, '#fbbf24', now);
+          pushLog(`${active.name} opened a chest (+${goldFound} gold).`);
+        } else {
+          vfx.spawnFloatingText(active.pos, 'SHRINE HEAL!', '#6fe3a8', now);
+          pushLog(`${active.name} activated a Shrine and restored HP.`);
+        }
+        audio.playSfx('victory');
+        refreshUi();
+      }
+    }
+
     const hud = new CombatHud(appRoot, {
+      onSelectMove: () => {
+        moveSelected = true;
+        selectedActionId = null;
+        input.clearPendingConfirm();
+        refreshUi();
+      },
+      onSelectTab: (tab) => {
+        activeTab = tab;
+        moveSelected = false;
+        input.clearPendingConfirm();
+        refreshUi();
+      },
       onSelectAction: (id) => {
+        const active = getActiveUnit();
+        if (!active || active.faction !== 'player') return;
+        const hero = getActiveHero(active);
+        const now = performance.now();
+
+        if (currentContextual && id === currentContextual.id) {
+          executeContextualInteraction(currentContextual);
+          return;
+        }
+
         if (id === 'overwatch') {
-          const active = getActiveUnit();
-          if (active && active.faction === 'player' && active.apRemaining >= 30) {
+          if (active.apRemaining >= OVERWATCH_AP_COST) {
             expedition.combat.units = expedition.combat.units.map((u) =>
               u.id === active.id
                 ? armReactionStance(
@@ -451,23 +597,90 @@ function bootstrap(): void {
                       range: 5,
                       remainingTriggers: 1,
                     },
-                    30,
+                    OVERWATCH_AP_COST,
                   )
                 : u,
             );
             audio.playSfx('overwatch');
-            statusMessage = `${active.name} armed Overwatch`;
-            actionMode = 'move';
+            pushLog(`${active.name} armed Overwatch (Range 5).`);
+            moveSelected = true;
+            selectedActionId = null;
             refreshUi();
           }
           return;
         }
-        actionMode = id as ActionMode;
+
+        if (id === 'waystone_escape' && hero?.equipment.trinket?.waystone) {
+          const cost = hero.equipment.trinket.waystone.escapeApCost;
+          if (active.apRemaining < cost) return;
+          expedition.extractedHeroIds = [...expedition.extractedHeroIds, hero.id];
+          expedition.combat.units = expedition.combat.units.filter((u) => u.id !== active.id);
+          audio.playSfx('spell');
+          pushLog(`${active.name} channeled Waystone Escape safely back to Oakhaven!`);
+          const remainingPlayers = expedition.combat.units.filter(
+            (u) => u.faction === 'player' && u.hp > 0 && !u.downed,
+          );
+          if (remainingPlayers.length === 0) {
+            openFloorTransitionModal();
+            return;
+          }
+          activeUnitId = getOrderedActiveUnits(expedition.combat.units)[0]?.id ?? null;
+          moveSelected = true;
+          selectedActionId = null;
+          refreshUi();
+          return;
+        }
+
+        if (id === 'use_consumable' && hero?.equipment.consumable) {
+          const cons = hero.equipment.consumable;
+          if (!cons.magicScrollTreeId) {
+            // Immediate healing potion / poultice
+            const cost = 20;
+            if (active.apRemaining < cost) return;
+            const heal = Math.max(8, Math.round(active.maxHp * 0.4));
+            expedition.combat.units = expedition.combat.units.map((u) =>
+              u.id === active.id
+                ? {
+                    ...u,
+                    hp: Math.min(u.maxHp, u.hp + heal),
+                    apRemaining: u.apRemaining - cost,
+                    apSpentThisTurn: u.apSpentThisTurn + cost,
+                  }
+                : u,
+            );
+            if (typeof cons.charges === 'number') {
+              cons.charges = Math.max(0, cons.charges - 1);
+            }
+            if (cons.itemTreeId) {
+              const updatedHero = recordBattleItemUse(hero, cons.itemTreeId);
+              currentHeroes = currentHeroes.map((h) => (h.id === hero.id ? updatedHero : h));
+            }
+            audio.playSfx('spell');
+            vfx.spawnFloatingText(active.pos, `+${heal} HP`, '#6fe3a8', now);
+            pushLog(`${active.name} used ${cons.name} (+${heal} HP).`);
+            moveSelected = true;
+            selectedActionId = null;
+            refreshUi();
+            return;
+          }
+        }
+
+        moveSelected = false;
+        selectedActionId = id;
+        input.clearPendingConfirm();
         refreshUi();
       },
       onHoverAction: (apCost) => {
         hoveredApCost = apCost;
+        renderHudOnly();
         renderTimeline();
+      },
+      onConfirmPending: () => input.confirmPending(),
+      onCancelPending: () => {
+        input.clearPendingConfirm();
+        pendingConfirmLabel = null;
+        overlays.targetPreview = null;
+        refreshUi();
       },
       onEndTurn: () => handleEndTurn(),
       onRecenterCamera: () => {
@@ -478,11 +691,11 @@ function bootstrap(): void {
           viewport.height,
         );
       },
+      onCycleZoom: () => {
+        camera = { ...camera, zoom: nextZoomPreset(camera.zoom) };
+      },
+      onOpenSettings: () => openSettingsModal(),
     });
-
-    function getActiveUnit(): CombatUnit | null {
-      return expedition.combat.units.find((u) => u.id === activeUnitId) ?? null;
-    }
 
     function updateFog(): void {
       const observers = expedition.combat.units
@@ -504,74 +717,119 @@ function bootstrap(): void {
       const entries = activeUnitId
         ? previewTimelineAfterAction(expedition.combat.units, activeUnitId, hoveredApCost ?? 0)
         : [];
-      timelineBar.render(entries, expedition.combat.units, activeUnitId);
+      const bossEvents = buildBossTimelineEvents(bossMeta, expedition.combat.units);
+      timelineBar.render(
+        entries,
+        expedition.combat.units,
+        activeUnitId,
+        bossEvents,
+        aggroedThirdPartyIds,
+      );
+    }
+
+    let lastButtons: HudActionButton[] = [];
+    let lastCtxButton: HudActionButton | null = null;
+
+    function renderHudOnly(): void {
+      const active = getActiveUnit();
+      const isPlayer = Boolean(active && active.faction === 'player');
+      const hostileCount = expedition.combat.units.filter(
+        (u) =>
+          u.hp > 0 &&
+          (u.faction === 'enemy' || (u.faction === 'unaligned' && aggroedThirdPartyIds.has(u.id))),
+      ).length;
+
+      hud.render({
+        mode: save.mode,
+        difficulty: save.difficulty,
+        floorLabel: `F${expedition.currentFloor} · ${hostileCount} Hostiles · Rations ${expedition.foodRations}`,
+        activeUnit: active,
+        moveSelected,
+        moveDisabled: !isPlayer || (active?.apRemaining ?? 0) < 10,
+        activeTab,
+        actions: lastButtons,
+        contextualAction: lastCtxButton,
+        previewApCost: hoveredApCost,
+        pendingConfirmLabel,
+        statusMessage,
+        combatLog,
+      });
     }
 
     function refreshUi(): void {
       updateFog();
       const active = getActiveUnit();
-      const isPlayer = active?.faction === 'player';
+      const isPlayer = Boolean(active && active.faction === 'player');
+      const hero = getActiveHero(active);
 
       overlays.apSpentThisTurn = active?.apSpentThisTurn ?? 0;
       overlays.attackRangeTiles = [];
-      if (isPlayer && active && actionMode === 'move') {
+
+      if (active) {
+        const built = buildHeroCombatActions(
+          active,
+          hero,
+          save.village,
+          moveSelected ? null : selectedActionId,
+          false,
+        );
+        lastButtons = built.buttons;
+        currentAttackSpecs = built.attackSpecs;
+      } else {
+        lastButtons = [];
+        currentAttackSpecs = new Map();
+      }
+
+      currentContextual = findContextualInteraction(
+        expedition.map,
+        active,
+        expedition.combat.units,
+        false,
+      );
+      lastCtxButton = currentContextual
+        ? {
+            id: currentContextual.id,
+            label: currentContextual.label,
+            apCost: currentContextual.apCost,
+            tab: 'utility',
+            contextual: true,
+            disabled: !isPlayer || (active?.apRemaining ?? 0) < currentContextual.apCost,
+          }
+        : null;
+
+      if (isPlayer && active && moveSelected) {
         overlays.reachable = getReachableTiles(
           expedition.map,
           active.pos,
           active.apRemaining,
           buildBlockedKeys(active.id),
         );
+      } else if (isPlayer && active && selectedActionId) {
+        overlays.reachable = new Map();
+        const spec = currentAttackSpecs.get(selectedActionId);
+        const range = spec ? spec.range : selectedActionId === 'interact' ? 1 : 0;
+        if (range > 0) {
+          const tiles: GridPos[] = [];
+          for (let y = 0; y < expedition.map.height; y++) {
+            for (let x = 0; x < expedition.map.width; x++) {
+              const p = { x, y };
+              const d = manhattanDistance(active.pos, p);
+              if (
+                d > 0 &&
+                d <= range &&
+                (d <= 1 || hasLineOfSight(expedition.map, active.pos, p))
+              ) {
+                tiles.push(p);
+              }
+            }
+          }
+          overlays.attackRangeTiles = tiles;
+        }
       } else {
         overlays.reachable = new Map();
       }
 
-      const actions: HudActionButton[] = [
-        {
-          id: 'move',
-          label: 'Move',
-          apCost: 10,
-          hotkey: '1',
-          active: actionMode === 'move',
-          disabled: !isPlayer,
-        },
-        {
-          id: 'strike',
-          label: 'Strike',
-          apCost: STRIKE_SKILL.apCost,
-          hotkey: '2',
-          active: actionMode === 'strike',
-          disabled: !isPlayer || (active?.apRemaining ?? 0) < STRIKE_SKILL.apCost,
-        },
-        {
-          id: 'bow',
-          label: 'Ranged',
-          apCost: BOW_SKILL.apCost,
-          hotkey: '3',
-          active: actionMode === 'bow',
-          disabled: !isPlayer || (active?.apRemaining ?? 0) < BOW_SKILL.apCost,
-        },
-        {
-          id: 'overwatch',
-          label: 'Overwatch',
-          apCost: 30,
-          hotkey: '4',
-          disabled: !isPlayer || (active?.apRemaining ?? 0) < 30 || Boolean(active?.reaction),
-        },
-      ];
-
-      hud.render({
-        mode: save.mode,
-        difficulty: save.difficulty,
-        floorLabel: `Floor ${expedition.currentFloor} · Rations ${expedition.foodRations}`,
-        activeUnit: active,
-        actions,
-        statusMessage,
-      });
-
-      const bossUnit = bossMeta
-        ? (expedition.combat.units.find((u) => u.id === bossMeta?.bossUnitId) ?? null)
-        : null;
-      bossUi.render(bossUnit, bossMeta);
+      renderHudOnly();
       renderTimeline();
     }
 
@@ -671,6 +929,9 @@ function bootstrap(): void {
       if (!activeUnitId) return;
       turnEpoch += 1;
       aiStepsThisTurn = 0;
+      input.clearPendingConfirm();
+      pendingConfirmLabel = null;
+      overlays.targetPreview = null;
 
       const livingPlayers = expedition.combat.units.filter(
         (u) => (u.faction === 'player' || u.faction === 'summon') && u.hp > 0 && !u.downed,
@@ -711,7 +972,8 @@ function bootstrap(): void {
         u.id === res.nextActiveUnitId ? expireReactionOnTurnStart(u) : u,
       );
       activeUnitId = res.nextActiveUnitId;
-      actionMode = 'move';
+      moveSelected = true;
+      selectedActionId = null;
       hoveredApCost = null;
       overlays.previewPath = [];
       refreshUi();
@@ -761,6 +1023,7 @@ function bootstrap(): void {
             if (react.events.length > 0) {
               audio.playSfx('overwatch');
               vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+              pushLog(`Overwatch triggered against ${enemy.name}!`);
             }
           }
           refreshUi();
@@ -771,7 +1034,9 @@ function bootstrap(): void {
         if (decision.type === 'attack') {
           const target = expedition.combat.units.find((u) => u.id === decision.targetId);
           const skill =
-            enemy.role === 'ranged' || enemy.role === 'caster' ? BOW_SKILL : ENEMY_MELEE_SKILL;
+            enemy.role === 'ranged' || enemy.role === 'caster'
+              ? DEFAULT_RANGED_SPEC
+              : ENEMY_MELEE_SKILL;
           if (target) {
             const outcome = resolveAttack(expedition.map, enemy, target, skill, rng);
             expedition.combat.units = expedition.combat.units.map((u) => {
@@ -780,11 +1045,12 @@ function bootstrap(): void {
               return u;
             });
             audio.playSfx(outcome.hit ? 'hit' : 'miss');
-            vfx.spawnFloatingText(
-              target.pos,
-              outcome.hit ? `-${outcome.damage}` : 'MISS',
-              outcome.hit ? '#ef4444' : '#94a3b8',
-              now,
+            const hitFmt = formatHitFloatingText(outcome);
+            vfx.spawnFloatingText(target.pos, hitFmt.text, hitFmt.color, now);
+            pushLog(
+              outcome.hit
+                ? `${enemy.name} hit ${target.name} for ${outcome.damage}.`
+                : `${enemy.name} missed ${target.name}.`,
             );
           }
           refreshUi();
@@ -801,9 +1067,33 @@ function bootstrap(): void {
     function handleConfirmTile(tile: GridPos): void {
       const active = getActiveUnit();
       if (!active || active.faction !== 'player') return;
+      const hero = getActiveHero(active);
       const now = performance.now();
+      pendingConfirmLabel = null;
+      overlays.targetPreview = null;
 
-      if (actionMode === 'move') {
+      // Direct map click on adjacent interactable object (chest/shrine)
+      const clickedObj = expedition.map.objects.find(
+        (o) =>
+          !o.consumed &&
+          o.revealed &&
+          (o.kind === 'chest' || o.kind === 'dropped_loot' || o.kind === 'shrine') &&
+          o.pos.x === tile.x &&
+          o.pos.y === tile.y &&
+          manhattanDistance(active.pos, o.pos) <= 1,
+      );
+      if (clickedObj && (moveSelected || selectedActionId === 'interact')) {
+        executeContextualInteraction({
+          id: `ctx_obj_${clickedObj.id}`,
+          label: clickedObj.kind === 'shrine' ? 'Use Shrine' : 'Open Chest',
+          apCost: INTERACT_AP_COST,
+          kind: clickedObj.kind === 'shrine' ? 'shrine' : 'chest',
+          targetObjectId: clickedObj.id,
+        });
+        return;
+      }
+
+      if (moveSelected) {
         const pathRes = findPath(expedition.map, active.pos, tile, {
           blockedKeys: buildBlockedKeys(active.id),
           maxApCost: active.apRemaining,
@@ -822,11 +1112,14 @@ function bootstrap(): void {
         );
         audio.playSfx('click');
         overlays.previewPath = [];
+        hoveredApCost = null;
         refreshUi();
         return;
       }
 
-      const spec = actionMode === 'bow' ? BOW_SKILL : STRIKE_SKILL;
+      const spec = selectedActionId ? currentAttackSpecs.get(selectedActionId) : undefined;
+      if (!spec) return;
+
       const target = expedition.combat.units.find(
         (u) =>
           (u.faction === 'enemy' || u.faction === 'unaligned') &&
@@ -843,14 +1136,46 @@ function bootstrap(): void {
           if (u.id === target.id) return outcome.defender;
           return u;
         });
-        audio.playSfx(outcome.hit ? (outcome.crit ? 'crit' : 'hit') : 'miss');
-        vfx.spawnFloatingText(
-          target.pos,
-          outcome.hit ? `-${outcome.damage}` : 'MISS',
-          outcome.hit ? '#ef4444' : '#94a3b8',
-          now,
+
+        // Aggro 3rd-party monsters when attacked (flips ground ring amber -> red)
+        if (target.faction === 'unaligned') {
+          aggroedThirdPartyIds.add(target.id);
+          thirdPartyMeta = thirdPartyMeta.map((m) =>
+            m.unitId === target.id ? { ...m, hostile: true } : m,
+          );
+        }
+
+        // Record weapon/scroll skill tree unlocks
+        if (hero) {
+          if (selectedActionId === 'use_consumable' && hero.equipment.consumable) {
+            const cons = hero.equipment.consumable;
+            if (typeof cons.charges === 'number') {
+              cons.charges = Math.max(0, cons.charges - 1);
+            }
+            if (cons.magicScrollTreeId) {
+              const updatedHero = recordMagicScrollUse(hero, save.village, cons.magicScrollTreeId);
+              currentHeroes = currentHeroes.map((h) => (h.id === hero.id ? updatedHero : h));
+            }
+          } else if (!spec.isMagic && hero.equipment.weapon?.itemTreeId) {
+            const updatedHero = recordBattleItemUse(hero, hero.equipment.weapon.itemTreeId);
+            currentHeroes = currentHeroes.map((h) => (h.id === hero.id ? updatedHero : h));
+          }
+        }
+
+        audio.playSfx(
+          spec.isMagic ? 'spell' : outcome.hit ? (outcome.crit ? 'crit' : 'hit') : 'miss',
         );
-        actionMode = 'move';
+        const hitFmt = formatHitFloatingText(outcome);
+        vfx.spawnFloatingText(target.pos, hitFmt.text, hitFmt.color, now);
+        pushLog(
+          outcome.hit
+            ? `${active.name} hit ${target.name} for ${hitFmt.text}.`
+            : `${active.name} missed ${target.name}.`,
+        );
+
+        moveSelected = true;
+        selectedActionId = null;
+        hoveredApCost = null;
         refreshUi();
         if (isFloorClearedOfHostiles(expedition.combat.units, thirdPartyMeta)) {
           openFloorTransitionModal();
@@ -866,33 +1191,90 @@ function bootstrap(): void {
         camera = next;
       },
       getViewport: () => viewport,
+      getTwoClickConfirm: () => uiSettings.getSettings().twoClickConfirm,
       onHoverTile: (tile) => {
         overlays.hoveredTile = tile;
+        overlays.targetPreview = null;
         const active = getActiveUnit();
-        if (tile && active && active.faction === 'player' && actionMode === 'move') {
+        if (tile && active && active.faction === 'player' && moveSelected) {
           const res = findPath(expedition.map, active.pos, tile, {
             blockedKeys: buildBlockedKeys(active.id),
             maxApCost: active.apRemaining,
           });
           overlays.previewPath = res ? [active.pos, ...res.path] : [];
           hoveredApCost = res ? res.totalApCost : null;
+        } else if (tile && active && active.faction === 'player' && selectedActionId) {
+          overlays.previewPath = [];
+          const spec = currentAttackSpecs.get(selectedActionId);
+          const target = expedition.combat.units.find(
+            (u) =>
+              (u.faction === 'enemy' || u.faction === 'unaligned') &&
+              u.hp > 0 &&
+              u.pos.x === tile.x &&
+              u.pos.y === tile.y,
+          );
+          if (spec && target) {
+            const dist = manhattanDistance(active.pos, target.pos);
+            if (
+              dist <= spec.range &&
+              (dist <= 1 || hasLineOfSight(expedition.map, active.pos, target.pos))
+            ) {
+              const prev = computeAttackPreview(expedition.map, active, target, spec);
+              overlays.targetPreview = { pos: target.pos, ...prev };
+              hoveredApCost = spec.apCost;
+            } else {
+              hoveredApCost = null;
+            }
+          } else {
+            hoveredApCost = spec ? spec.apCost : null;
+          }
         } else {
           overlays.previewPath = [];
           hoveredApCost = null;
         }
+        renderHudOnly();
         renderTimeline();
       },
       onPendingConfirmChange: (tile) => {
         overlays.pendingConfirmTile = tile;
+        if (!tile) {
+          pendingConfirmLabel = null;
+        } else if (moveSelected) {
+          pendingConfirmLabel = `Move (${tile.x},${tile.y})`;
+        } else {
+          const btn = lastButtons.find((b) => b.id === selectedActionId);
+          pendingConfirmLabel = btn ? btn.label : 'Action';
+        }
+        renderHudOnly();
       },
       onConfirmTile: handleConfirmTile,
       onHotkey: (key) => {
         const active = getActiveUnit();
+        if (key === 'r' || key === 'R') {
+          camera = fitCameraToMap(
+            expedition.map.width,
+            expedition.map.height,
+            viewport.width,
+            viewport.height,
+          );
+          return;
+        }
+        if (key === 'z' || key === 'Z') {
+          camera = { ...camera, zoom: nextZoomPreset(camera.zoom) };
+          return;
+        }
         if (!active || active.faction !== 'player') return;
-        if (key === '1') actionMode = 'move';
-        else if (key === '2') actionMode = 'strike';
-        else if (key === '3') actionMode = 'bow';
-        else if (key === ' ' || key === 'Enter') {
+        if (key === '1') {
+          moveSelected = true;
+          selectedActionId = null;
+        } else if (key >= '2' && key <= '9') {
+          const match = lastButtons.find((b) => b.hotkey === key && !b.disabled);
+          if (match) {
+            moveSelected = false;
+            activeTab = match.tab;
+            selectedActionId = match.id;
+          }
+        } else if (key === ' ' || key === 'Enter') {
           handleEndTurn();
           return;
         }
@@ -925,6 +1307,7 @@ function bootstrap(): void {
         assets,
         overlays,
         vfx,
+        aggroedThirdPartyIds,
         nowMs,
       });
       rafId = window.requestAnimationFrame(frame);
@@ -937,7 +1320,6 @@ function bootstrap(): void {
       input.destroy();
       hud.destroy();
       timelineBar.destroy();
-      bossUi.destroy();
     };
   }
 
@@ -1009,22 +1391,99 @@ function bootstrap(): void {
 
     let activeUnitId: string | null =
       units.find((u) => u.faction === 'player')?.id ?? units[0]?.id ?? null;
-    let actionMode: ActionMode = 'move';
+    let moveSelected = true;
+    let activeTab: DockTabId = 'weapon';
+    let selectedActionId: string | null = null;
+    let currentAttackSpecs = new Map<string, SkillAttackSpec>();
+    let currentContextual: ContextualInteraction | null = null;
     let hoveredApCost: number | null = null;
-    let statusMessage = 'Defend Oakhaven! Move next to cowering NPCs to Send Safe (10 AP).';
+    let pendingConfirmLabel: string | null = null;
+    let statusMessage = 'Defend Oakhaven! Move next to cowering NPCs to Rescue (10 AP).';
+    const combatLog: string[] = [statusMessage];
     const overlays: TacticalOverlayState = createEmptyOverlayState();
     const rescuedNpcIds = new Set<string>();
     let rafId = 0;
 
+    const pushLog = (msg: string): void => {
+      statusMessage = msg;
+      combatLog.push(msg);
+      if (combatLog.length > 40) combatLog.shift();
+    };
+
     let viewport = { width: window.innerWidth, height: window.innerHeight };
     let camera: IsoCamera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
 
-    const timelineBar = new TimelineBar(appRoot);
+    const timelineBar = new TimelineBar(appRoot, {
+      onSelectUnit: (unitId) => {
+        const target = units.find((u) => u.id === unitId);
+        if (!target) return;
+        camera = panCameraToTile(target.pos.x, target.pos.y, camera.zoom);
+        audio.playSfx('click');
+      },
+    });
+
+    function openSettingsModal(): void {
+      if (!appRoot) return;
+      const modal = new SettingsUi(
+        appRoot,
+        audio,
+        saves,
+        {
+          onImportSuccess: () => modal.destroy(),
+          onClose: () => modal.destroy(),
+        },
+        uiSettings,
+      );
+      modal.render(null);
+    }
+
+    function executeSendSafe(npcId: string): void {
+      const active = getActiveUnit();
+      if (!active || active.faction !== 'player') return;
+      const npc = units.find((u) => u.id === npcId && u.faction === 'npc');
+      if (!npc) return;
+      try {
+        const sent = triggerNpcSendSafe(active, npc);
+        units = units.map((u) => {
+          if (u.id === active.id) return sent.hero;
+          if (u.id === npc.id) return sent.npc;
+          return u;
+        });
+        audio.playSfx('spell');
+        vfx.spawnFloatingText(npc.pos, 'RUN TO WALL!', '#6fe3a8', performance.now());
+        pushLog(`${active.name} urged ${npc.name} to run for the village wall!`);
+        moveSelected = true;
+        selectedActionId = null;
+        refreshUi();
+      } catch {
+        audio.playSfx('miss');
+      }
+    }
+
     const hud = new CombatHud(appRoot, {
+      onSelectMove: () => {
+        moveSelected = true;
+        selectedActionId = null;
+        input.clearPendingConfirm();
+        refreshUi();
+      },
+      onSelectTab: (tab) => {
+        activeTab = tab;
+        moveSelected = false;
+        input.clearPendingConfirm();
+        refreshUi();
+      },
       onSelectAction: (id) => {
+        const active = getActiveUnit();
+        if (!active || active.faction !== 'player') return;
+
+        if (currentContextual && id === currentContextual.id && currentContextual.targetUnitId) {
+          executeSendSafe(currentContextual.targetUnitId);
+          return;
+        }
+
         if (id === 'overwatch') {
-          const active = getActiveUnit();
-          if (active && active.faction === 'player' && active.apRemaining >= 30) {
+          if (active.apRemaining >= OVERWATCH_AP_COST) {
             units = units.map((u) =>
               u.id === active.id
                 ? armReactionStance(
@@ -1036,28 +1495,44 @@ function bootstrap(): void {
                       range: 5,
                       remainingTriggers: 1,
                     },
-                    30,
+                    OVERWATCH_AP_COST,
                   )
                 : u,
             );
             audio.playSfx('overwatch');
-            statusMessage = `${active.name} armed Overwatch (Range 5)`;
-            actionMode = 'move';
+            pushLog(`${active.name} armed Overwatch (Range 5).`);
+            moveSelected = true;
+            selectedActionId = null;
             refreshUi();
           }
           return;
         }
-        actionMode = id as ActionMode;
+
+        moveSelected = false;
+        selectedActionId = id;
+        input.clearPendingConfirm();
         refreshUi();
       },
       onHoverAction: (apCost) => {
         hoveredApCost = apCost;
+        renderHudOnly();
         renderTimeline();
+      },
+      onConfirmPending: () => input.confirmPending(),
+      onCancelPending: () => {
+        input.clearPendingConfirm();
+        pendingConfirmLabel = null;
+        overlays.targetPreview = null;
+        refreshUi();
       },
       onEndTurn: () => handleEndTurn(),
       onRecenterCamera: () => {
         camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
       },
+      onCycleZoom: () => {
+        camera = { ...camera, zoom: nextZoomPreset(camera.zoom) };
+      },
+      onOpenSettings: () => openSettingsModal(),
     });
 
     function getActiveUnit(): CombatUnit | null {
@@ -1145,7 +1620,7 @@ function bootstrap(): void {
       if (livingPlayers.length === 0) {
         battleEnded = true;
         turnEpoch += 1;
-        statusMessage = 'All defenders fell! Returning to Oakhaven Muster to retry...';
+        pushLog('All defenders fell! Returning to Oakhaven Muster to retry...');
         refreshUi();
         window.setTimeout(() => showMusterScreen(slotIndex, config), 1400);
         return true;
@@ -1153,91 +1628,95 @@ function bootstrap(): void {
       return false;
     }
 
+    let lastButtons: HudActionButton[] = [];
+    let lastCtxButton: HudActionButton | null = null;
+
+    function renderHudOnly(): void {
+      const active = getActiveUnit();
+      const isPlayerTurn = Boolean(active && active.faction === 'player');
+      const livingEnemies = units.filter((u) => u.faction === 'enemy' && u.hp > 0).length;
+
+      hud.render({
+        mode: config.mode,
+        difficulty: config.difficulty,
+        floorLabel: `Oakhaven · ${livingEnemies} Goblins`,
+        activeUnit: active,
+        moveSelected,
+        moveDisabled: !isPlayerTurn || (active?.apRemaining ?? 0) < 10,
+        activeTab,
+        actions: lastButtons,
+        contextualAction: lastCtxButton,
+        previewApCost: hoveredApCost,
+        pendingConfirmLabel,
+        statusMessage,
+        combatLog,
+      });
+    }
+
     function refreshUi(): void {
       updateFog();
       const active = getActiveUnit();
-      const isPlayerTurn = active?.faction === 'player';
+      const isPlayerTurn = Boolean(active && active.faction === 'player');
 
       overlays.apSpentThisTurn = active?.apSpentThisTurn ?? 0;
       overlays.attackRangeTiles = [];
-      if (isPlayerTurn && active && actionMode === 'move') {
+
+      if (active) {
+        const built = buildHeroCombatActions(
+          active,
+          null,
+          null,
+          moveSelected ? null : selectedActionId,
+          true,
+        );
+        lastButtons = built.buttons;
+        currentAttackSpecs = built.attackSpecs;
+      } else {
+        lastButtons = [];
+        currentAttackSpecs = new Map();
+      }
+
+      currentContextual = findContextualInteraction(map, active, units, true);
+      lastCtxButton = currentContextual
+        ? {
+            id: currentContextual.id,
+            label: currentContextual.label,
+            apCost: currentContextual.apCost,
+            tab: 'utility',
+            contextual: true,
+            disabled: !isPlayerTurn || (active?.apRemaining ?? 0) < SEND_SAFE_AP_COST,
+          }
+        : null;
+
+      if (isPlayerTurn && active && moveSelected) {
         overlays.reachable = getReachableTiles(
           map,
           active.pos,
           active.apRemaining,
           buildBlockedKeys(active.id),
         );
-      } else if (isPlayerTurn && active) {
+      } else if (isPlayerTurn && active && selectedActionId) {
         overlays.reachable = new Map();
-        const range =
-          actionMode === 'bow'
-            ? BOW_SKILL.range
-            : actionMode === 'send_safe'
-              ? 1
-              : STRIKE_SKILL.range;
-        const tiles: GridPos[] = [];
-        for (let y = 0; y < map.height; y++) {
-          for (let x = 0; x < map.width; x++) {
-            const p = { x, y };
-            const d = manhattanDistance(active.pos, p);
-            if (d > 0 && d <= range && (d <= 1 || hasLineOfSight(map, active.pos, p))) {
-              tiles.push(p);
+        const spec = currentAttackSpecs.get(selectedActionId);
+        const range = spec ? spec.range : selectedActionId === 'send_safe' ? 1 : 0;
+        if (range > 0) {
+          const tiles: GridPos[] = [];
+          for (let y = 0; y < map.height; y++) {
+            for (let x = 0; x < map.width; x++) {
+              const p = { x, y };
+              const d = manhattanDistance(active.pos, p);
+              if (d > 0 && d <= range && (d <= 1 || hasLineOfSight(map, active.pos, p))) {
+                tiles.push(p);
+              }
             }
           }
+          overlays.attackRangeTiles = tiles;
         }
-        overlays.attackRangeTiles = tiles;
+      } else {
+        overlays.reachable = new Map();
       }
 
-      const actions: HudActionButton[] = [
-        {
-          id: 'move',
-          label: 'Move',
-          apCost: 10,
-          hotkey: '1',
-          active: actionMode === 'move',
-          disabled: !isPlayerTurn,
-        },
-        {
-          id: 'strike',
-          label: 'Strike',
-          apCost: STRIKE_SKILL.apCost,
-          hotkey: '2',
-          active: actionMode === 'strike',
-          disabled: !isPlayerTurn || (active?.apRemaining ?? 0) < STRIKE_SKILL.apCost,
-        },
-        {
-          id: 'bow',
-          label: 'Ranged',
-          apCost: BOW_SKILL.apCost,
-          hotkey: '3',
-          active: actionMode === 'bow',
-          disabled: !isPlayerTurn || (active?.apRemaining ?? 0) < BOW_SKILL.apCost,
-        },
-        {
-          id: 'send_safe',
-          label: 'Send Safe',
-          apCost: SEND_SAFE_AP_COST,
-          hotkey: '4',
-          active: actionMode === 'send_safe',
-          disabled: !isPlayerTurn || (active?.apRemaining ?? 0) < SEND_SAFE_AP_COST,
-        },
-        {
-          id: 'overwatch',
-          label: 'Overwatch',
-          apCost: 30,
-          hotkey: '5',
-          disabled: !isPlayerTurn || (active?.apRemaining ?? 0) < 30 || Boolean(active?.reaction),
-        },
-      ];
-
-      hud.render({
-        mode: config.mode,
-        difficulty: config.difficulty,
-        floorLabel: 'Intro · Oakhaven',
-        activeUnit: active,
-        actions,
-        statusMessage,
-      });
+      renderHudOnly();
       renderTimeline();
     }
 
@@ -1246,13 +1725,17 @@ function bootstrap(): void {
       if (checkBattleEnd()) return;
       turnEpoch += 1;
       aiStepsThisTurn = 0;
+      input.clearPendingConfirm();
+      pendingConfirmLabel = null;
+      overlays.targetPreview = null;
 
       const res = advanceTurn(units, activeUnitId);
       units = res.units.map((u) =>
         u.id === res.nextActiveUnitId ? expireReactionOnTurnStart(u) : u,
       );
       activeUnitId = res.nextActiveUnitId;
-      actionMode = 'move';
+      moveSelected = true;
+      selectedActionId = null;
       hoveredApCost = null;
       overlays.previewPath = [];
       refreshUi();
@@ -1273,9 +1756,11 @@ function bootstrap(): void {
       const ordered = getOrderedActiveUnits(units);
       const next = ordered[0] ?? null;
       activeUnitId = next ? next.id : null;
-      actionMode = 'move';
+      moveSelected = true;
+      selectedActionId = null;
       hoveredApCost = null;
       overlays.previewPath = [];
+      overlays.targetPreview = null;
       refreshUi();
 
       const epoch = turnEpoch;
@@ -1295,7 +1780,7 @@ function bootstrap(): void {
         if (res.reachedSafety) {
           rescuedNpcIds.add(npc.sourceHeroId ?? npc.id);
           units = units.filter((u) => u.id !== npc.id);
-          statusMessage = `${npc.name} reached the village wall safely!`;
+          pushLog(`${npc.name} reached the village wall safely!`);
           selectNextUnitAfterRemoval();
           return;
         }
@@ -1321,7 +1806,7 @@ function bootstrap(): void {
         if (decision.type === 'escape') {
           const victimId = enemy.carryingUnitId;
           units = units.filter((u) => u.id !== enemy.id && u.id !== victimId);
-          statusMessage = `${enemy.name} escaped with an abducted villager!`;
+          pushLog(`${enemy.name} escaped with an abducted villager!`);
           selectNextUnitAfterRemoval();
           return;
         }
@@ -1336,7 +1821,7 @@ function bootstrap(): void {
               return u;
             });
             vfx.spawnFloatingText(enemy.pos, 'ABDUCTED!', '#f59e0b', now);
-            statusMessage = `${enemy.name} picked up ${victim.name} and is fleeing!`;
+            pushLog(`${enemy.name} picked up ${victim.name} and is fleeing!`);
           }
           refreshUi();
           window.setTimeout(() => runEnemyStep(epoch), 280);
@@ -1362,6 +1847,7 @@ function bootstrap(): void {
             if (react.events.length > 0) {
               audio.playSfx('overwatch');
               vfx.spawnFloatingText(dest, 'OVERWATCH!', '#d8b4fe', now);
+              pushLog(`Overwatch triggered against ${enemy.name}!`);
             }
           }
           refreshUi();
@@ -1372,7 +1858,9 @@ function bootstrap(): void {
         if (decision.type === 'attack') {
           const target = units.find((u) => u.id === decision.targetId);
           const skill =
-            enemy.role === 'ranged' || enemy.role === 'caster' ? BOW_SKILL : ENEMY_MELEE_SKILL;
+            enemy.role === 'ranged' || enemy.role === 'caster'
+              ? DEFAULT_RANGED_SPEC
+              : ENEMY_MELEE_SKILL;
           if (target) {
             const outcome = resolveAttack(map, enemy, target, skill, rng, {
               nonLethalDowned: target.faction === 'player' || target.faction === 'npc',
@@ -1386,11 +1874,12 @@ function bootstrap(): void {
             if (enemy.role === 'ranged' || enemy.role === 'caster') {
               vfx.spawnProjectile(enemy.pos, target.pos, '#f87171', now);
             }
-            vfx.spawnFloatingText(
-              target.pos,
-              outcome.hit ? `-${outcome.damage}` : 'MISS',
-              outcome.hit ? '#ef4444' : '#94a3b8',
-              now,
+            const hitFmt = formatHitFloatingText(outcome);
+            vfx.spawnFloatingText(target.pos, hitFmt.text, hitFmt.color, now);
+            pushLog(
+              outcome.hit
+                ? `${enemy.name} hit ${target.name} for ${outcome.damage}.`
+                : `${enemy.name} missed ${target.name}.`,
             );
           }
           if (checkBattleEnd()) return;
@@ -1409,8 +1898,26 @@ function bootstrap(): void {
       const active = getActiveUnit();
       if (!active || active.faction !== 'player') return;
       const now = performance.now();
+      pendingConfirmLabel = null;
+      overlays.targetPreview = null;
 
-      if (actionMode === 'move') {
+      // Direct map click on adjacent cowering NPC villager triggers Send Safe
+      const clickedNpc = units.find(
+        (u) =>
+          u.faction === 'npc' &&
+          u.hp > 0 &&
+          !u.downed &&
+          !u.fleeingToSafety &&
+          u.pos.x === tile.x &&
+          u.pos.y === tile.y &&
+          manhattanDistance(active.pos, u.pos) <= 1,
+      );
+      if (clickedNpc && (moveSelected || selectedActionId === 'send_safe')) {
+        executeSendSafe(clickedNpc.id);
+        return;
+      }
+
+      if (moveSelected) {
         const pathRes = findPath(map, active.pos, tile, {
           blockedKeys: buildBlockedKeys(active.id),
           maxApCost: active.apRemaining,
@@ -1429,33 +1936,22 @@ function bootstrap(): void {
         );
         audio.playSfx('click');
         overlays.previewPath = [];
+        hoveredApCost = null;
         refreshUi();
         return;
       }
 
-      if (actionMode === 'send_safe') {
+      if (selectedActionId === 'send_safe') {
         const npc = units.find(
           (u) => u.faction === 'npc' && u.pos.x === tile.x && u.pos.y === tile.y,
         );
-        if (!npc) return;
-        try {
-          const sent = triggerNpcSendSafe(active, npc);
-          units = units.map((u) => {
-            if (u.id === active.id) return sent.hero;
-            if (u.id === npc.id) return sent.npc;
-            return u;
-          });
-          audio.playSfx('spell');
-          vfx.spawnFloatingText(npc.pos, 'RUN TO WALL!', '#6fe3a8', now);
-          actionMode = 'move';
-          refreshUi();
-        } catch {
-          audio.playSfx('miss');
-        }
+        if (npc) executeSendSafe(npc.id);
         return;
       }
 
-      const spec = actionMode === 'bow' ? BOW_SKILL : STRIKE_SKILL;
+      const spec = selectedActionId
+        ? (currentAttackSpecs.get(selectedActionId) ?? DEFAULT_MELEE_SPEC)
+        : DEFAULT_MELEE_SPEC;
       const target = units.find(
         (u) => u.faction === 'enemy' && u.hp > 0 && u.pos.x === tile.x && u.pos.y === tile.y,
       );
@@ -1469,13 +1965,16 @@ function bootstrap(): void {
           return u;
         });
         audio.playSfx(outcome.hit ? (outcome.crit ? 'crit' : 'hit') : 'miss');
-        vfx.spawnFloatingText(
-          target.pos,
-          outcome.hit ? (outcome.crit ? `CRIT -${outcome.damage}!` : `-${outcome.damage}`) : 'MISS',
-          outcome.hit ? (outcome.crit ? '#fbbf24' : '#ef4444') : '#94a3b8',
-          now,
+        const hitFmt = formatHitFloatingText(outcome);
+        vfx.spawnFloatingText(target.pos, hitFmt.text, hitFmt.color, now);
+        pushLog(
+          outcome.hit
+            ? `${active.name} hit ${target.name} for ${hitFmt.text}.`
+            : `${active.name} missed ${target.name}.`,
         );
-        actionMode = 'move';
+        moveSelected = true;
+        selectedActionId = null;
+        hoveredApCost = null;
         if (!checkBattleEnd()) {
           refreshUi();
         }
@@ -1490,24 +1989,54 @@ function bootstrap(): void {
         camera = next;
       },
       getViewport: () => viewport,
+      getTwoClickConfirm: () => uiSettings.getSettings().twoClickConfirm,
       onHoverTile: (tile) => {
         overlays.hoveredTile = tile;
+        overlays.targetPreview = null;
         const active = getActiveUnit();
-        if (tile && active && active.faction === 'player' && actionMode === 'move') {
+        if (tile && active && active.faction === 'player' && moveSelected) {
           const res = findPath(map, active.pos, tile, {
             blockedKeys: buildBlockedKeys(active.id),
             maxApCost: active.apRemaining,
           });
           overlays.previewPath = res ? [active.pos, ...res.path] : [];
           hoveredApCost = res ? res.totalApCost : null;
+        } else if (tile && active && active.faction === 'player' && selectedActionId) {
+          overlays.previewPath = [];
+          const spec = currentAttackSpecs.get(selectedActionId);
+          const target = units.find(
+            (u) => u.faction === 'enemy' && u.hp > 0 && u.pos.x === tile.x && u.pos.y === tile.y,
+          );
+          if (spec && target) {
+            const dist = manhattanDistance(active.pos, target.pos);
+            if (dist <= spec.range && (dist <= 1 || hasLineOfSight(map, active.pos, target.pos))) {
+              const prev = computeAttackPreview(map, active, target, spec);
+              overlays.targetPreview = { pos: target.pos, ...prev };
+              hoveredApCost = spec.apCost;
+            } else {
+              hoveredApCost = null;
+            }
+          } else {
+            hoveredApCost = spec ? spec.apCost : null;
+          }
         } else {
           overlays.previewPath = [];
           hoveredApCost = null;
         }
+        renderHudOnly();
         renderTimeline();
       },
       onPendingConfirmChange: (tile) => {
         overlays.pendingConfirmTile = tile;
+        if (!tile) {
+          pendingConfirmLabel = null;
+        } else if (moveSelected) {
+          pendingConfirmLabel = `Move (${tile.x},${tile.y})`;
+        } else {
+          const btn = lastButtons.find((b) => b.id === selectedActionId);
+          pendingConfirmLabel = btn ? btn.label : 'Action';
+        }
+        renderHudOnly();
       },
       onConfirmTile: handleConfirmTile,
       onHotkey: (key) => {
@@ -1516,12 +2045,22 @@ function bootstrap(): void {
           camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
           return;
         }
+        if (key === 'z' || key === 'Z') {
+          camera = { ...camera, zoom: nextZoomPreset(camera.zoom) };
+          return;
+        }
         if (!active || active.faction !== 'player') return;
-        if (key === '1') actionMode = 'move';
-        else if (key === '2') actionMode = 'strike';
-        else if (key === '3') actionMode = 'bow';
-        else if (key === '4') actionMode = 'send_safe';
-        else if (key === ' ' || key === 'Enter') {
+        if (key === '1') {
+          moveSelected = true;
+          selectedActionId = null;
+        } else if (key >= '2' && key <= '9') {
+          const match = lastButtons.find((b) => b.hotkey === key && !b.disabled);
+          if (match) {
+            moveSelected = false;
+            activeTab = match.tab;
+            selectedActionId = match.id;
+          }
+        } else if (key === ' ' || key === 'Enter') {
           handleEndTurn();
           return;
         }

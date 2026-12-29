@@ -116,6 +116,19 @@
   - **Fog of War** — unexplored rooms and corridors remain hidden until spotted by a hero.
   - **Reaction / Overwatch Skills** — Othercide-style timeline interrupts that trigger on enemy movement or actions.
   - **Interactive Dungeon Objects** — loot chests, traps, shrines, and miasma vents.
+- **In-Combat UI & Ergonomics (Locked):**
+  - **Minimalist Tactical Frame:** Slim top Timeline Bar, compact bottom Action Dock, and collapsible corner widgets keeping ≥80% of the viewport open on PC and mobile.
+  - **Timeline-Driven Navigation & Boss Tracking:** Tapping/clicking any chip on the top Timeline Bar pans the camera to that unit. Boss turns and boss countdown events (e.g., Ritual timers, Dungeon Core spawns) are tracked directly as chips on the top Timeline Bar (no separate boss HUD strip and no combat speed toggle).
+  - **Bottom Action Dock & 4 Persistent Tabs:** Explicit selectable **Move** mode alongside **4 always-visible tabs** (disabled when empty so positions never shift):
+    - **Weapon:** Equipped weapon's unlocked active skills (pulled live from the 2-hub skill tree).
+    - **Magic:** Unlocked learned spells.
+    - **Items (Item Use):** Potions/consumables, **Magic Scrolls**, and **Waystone Escape**.
+    - **Utility:** Overwatch / Reaction and Interact.
+  - **Contextual Interactions:** Standing adjacent to (or on) a cowering villager, chest, shrine, stairs, or exit surfaces a highlighted contextual action button in the dock **and** allows clicking/tapping the object directly on the map.
+  - **Segmented 100-AP Bar & Burst Feedback:** Visual 50-AP Burst line (teal safe zone `0–50`, amber/crimson Burst zone `51–100`) with hover/tap highlight of exact AP cost and live pulsing ghost marker on the top Timeline Bar (`+35 BURST` when crossing 50 AP).
+  - **Adaptive Confirmation + PC Settings Toggle:** PC defaults to hover-preview + single-click execute, with a **Two-Click Combat Confirmation** toggle in Settings to switch PC to two-click (preview → confirm) mode; mobile/touch always uses two-tap (preview → confirm).
+  - **Minimal On-Map Telemetry (No Inspection Panels):** Compact HP bar, cover shield pips, status icons, and faction-colored ground rings (blue hero, green NPC, red enemy, amber passive 3rd-party that flips to red once aggroed). Aiming shows only floating **Hit %** and **Damage range**; successful hits append `(Weak)` or `(Resist)` next to final damage when ±30% elemental affinity applies.
+  - **Secondary Info & Camera:** Compact Floor/Objective pill in the top-right, collapsible Combat Log drawer (latest event shows briefly as a toast), drag-pan, pinch/wheel zoom, plus corner **Recenter (`⌖`)** and **Zoom Cycle** buttons (`≥44px` thumb-friendly dock buttons on mobile).
 
 ---
 

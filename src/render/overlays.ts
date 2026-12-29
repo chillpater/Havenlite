@@ -3,6 +3,13 @@ import type { GridPos, MapState } from '../core/types';
 import { BURST_AP_THRESHOLD } from '../core/types';
 import { ISO_TILE_HEIGHT, ISO_TILE_WIDTH, worldToScreen, type IsoCamera } from './isoRenderer';
 
+export interface FloatingTargetPreview {
+  pos: GridPos;
+  hitChance: number;
+  minDamage: number;
+  maxDamage: number;
+}
+
 export interface TacticalOverlayState {
   /** Reachable movement tiles keyed by `x,y`. */
   reachable: ReadonlyMap<string, ReachableTile>;
@@ -12,12 +19,14 @@ export interface TacticalOverlayState {
   previewPath: readonly GridPos[];
   /** Currently hovered tile (desktop) or pending confirm tile (mobile two-tap). */
   hoveredTile: GridPos | null;
-  /** Pending two-tap confirmation tile on touch devices. */
+  /** Pending two-tap / two-click confirmation tile. */
   pendingConfirmTile: GridPos | null;
   /** Tiles within active attack range. */
   attackRangeTiles: readonly GridPos[];
   /** Tiles threatened by an armed Overwatch / Reaction stance. */
   overwatchTiles: readonly GridPos[];
+  /** Minimal floating target numbers (Hit % and Damage range only). */
+  targetPreview: FloatingTargetPreview | null;
 }
 
 export function createEmptyOverlayState(): TacticalOverlayState {
@@ -29,6 +38,7 @@ export function createEmptyOverlayState(): TacticalOverlayState {
     pendingConfirmTile: null,
     attackRangeTiles: [],
     overwatchTiles: [],
+    targetPreview: null,
   };
 }
 
@@ -152,7 +162,7 @@ export function drawTacticalOverlays(
     ctx.restore();
   }
 
-  // 6. Hovered tile & mobile two-tap pending confirmation ring
+  // 6. Hovered tile & two-tap / two-click pending confirmation ring
   if (state.hoveredTile) {
     const pt = worldToScreen(
       state.hoveredTile.x,
@@ -174,4 +184,42 @@ export function drawTacticalOverlays(
     );
     drawOverlayDiamond(ctx, pt.x, pt.y, camera.zoom, 'rgba(111, 227, 168, 0.28)', '#6fe3a8', 0.98);
   }
+}
+
+/**
+ * Draws minimal floating target preview numbers (Hit % and Damage range only)
+ * above the hovered/locked target after units are drawn so text is never occluded.
+ */
+export function drawFloatingTargetPreview(
+  ctx: CanvasRenderingContext2D,
+  camera: IsoCamera,
+  viewportWidth: number,
+  viewportHeight: number,
+  preview: FloatingTargetPreview | null,
+): void {
+  if (!preview) return;
+  const pt = worldToScreen(preview.pos.x, preview.pos.y, camera, viewportWidth, viewportHeight);
+  const label = `${preview.hitChance}% · ${preview.minDamage}–${preview.maxDamage}`;
+
+  ctx.save();
+  const fontSize = Math.max(11, Math.round(12 * camera.zoom));
+  ctx.font = `bold ${fontSize}px monospace`;
+  const textW = ctx.measureText(label).width;
+  const padX = 7;
+  const boxW = textW + padX * 2;
+  const boxH = fontSize + 8;
+  const bx = Math.round(pt.x - boxW / 2);
+  const by = Math.round(pt.y - 52 * camera.zoom - boxH / 2);
+
+  ctx.fillStyle = 'rgba(12, 16, 23, 0.92)';
+  ctx.fillRect(bx, by, boxW, boxH);
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(bx, by, boxW, boxH);
+
+  ctx.fillStyle = '#fde68a';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, Math.round(pt.x), Math.round(by + boxH / 2));
+  ctx.restore();
 }

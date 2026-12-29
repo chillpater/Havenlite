@@ -6,6 +6,7 @@ export interface InputCallbacks {
   getCamera: () => IsoCamera;
   setCamera: (next: IsoCamera) => void;
   getViewport: () => { width: number; height: number };
+  getTwoClickConfirm?: () => boolean;
   onHoverTile: (pos: GridPos | null) => void;
   onPendingConfirmChange: (pos: GridPos | null) => void;
   onConfirmTile: (pos: GridPos) => void;
@@ -18,7 +19,7 @@ const MAX_ZOOM = 2.6;
 
 /**
  * Unified desktop mouse/keyboard + mobile touch input controller (T2.5).
- * - Desktop: hover previews, single-click confirms, drag-pan, wheel-zoom, hotkeys.
+ * - Desktop: hover previews, single-click confirms (or two-click when enabled in Settings), drag-pan, wheel-zoom, hotkeys.
  * - Mobile touch: two-tap confirm, single-finger drag-pan, two-finger pinch-to-zoom.
  */
 export class TacticalInputController {
@@ -45,6 +46,13 @@ export class TacticalInputController {
       this.pendingConfirmTile = null;
       this.cb.onPendingConfirmChange(null);
     }
+  }
+
+  confirmPending(): void {
+    if (!this.pendingConfirmTile) return;
+    const tile = { ...this.pendingConfirmTile };
+    this.clearPendingConfirm();
+    this.cb.onConfirmTile(tile);
   }
 
   destroy(): void {
@@ -129,8 +137,8 @@ export class TacticalInputController {
       return;
     }
 
-    // Desktop mouse hover preview
-    if (e.pointerType === 'mouse') {
+    // Desktop mouse hover preview (unless locked onto a pending two-click tile)
+    if (e.pointerType === 'mouse' && !this.pendingConfirmTile) {
       this.cb.onHoverTile(this.toTile(e.clientX, e.clientY));
     }
   };
@@ -146,9 +154,10 @@ export class TacticalInputController {
     if (!wasTap) return;
 
     const tile = this.toTile(e.clientX, e.clientY);
+    const useTwoStep = e.pointerType === 'touch' || Boolean(this.cb.getTwoClickConfirm?.());
 
-    if (e.pointerType === 'touch') {
-      // Mobile two-tap confirm: 1st tap previews, 2nd tap on same tile confirms.
+    if (useTwoStep) {
+      // Two-tap (touch) or PC two-click confirm: 1st click previews, 2nd click on same tile confirms.
       if (this.pendingConfirmTile && samePos(this.pendingConfirmTile, tile)) {
         this.clearPendingConfirm();
         this.cb.onConfirmTile(tile);
@@ -158,7 +167,7 @@ export class TacticalInputController {
         this.cb.onHoverTile(tile);
       }
     } else {
-      // Desktop click acts immediately
+      // Default desktop click acts immediately
       this.clearPendingConfirm();
       this.cb.onConfirmTile(tile);
     }

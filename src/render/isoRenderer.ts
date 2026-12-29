@@ -1,7 +1,7 @@
 import type { CombatUnit, DungeonObject, GridPos, MapState, Tile } from '../core/types';
 import { AssetStore, configurePixelCanvas, drawPixelUnitSprite, type SpriteKey } from './assets';
 import type { TacticalOverlayState } from './overlays';
-import { drawTacticalOverlays } from './overlays';
+import { drawFloatingTargetPreview, drawTacticalOverlays } from './overlays';
 import type { VfxManager } from './vfx';
 
 /** Logical isometric diamond tile size at zoom = 1. */
@@ -92,6 +92,15 @@ export function fitCameraToMap(
   return {
     x: centerIsoX,
     y: centerIsoY + verticalBias,
+    zoom,
+  };
+}
+
+/** Centers the isometric camera on a specific grid tile while preserving zoom. */
+export function panCameraToTile(gx: number, gy: number, zoom: number): IsoCamera {
+  return {
+    x: (gx - gy) * (ISO_TILE_WIDTH / 2),
+    y: (gx + gy) * (ISO_TILE_HEIGHT / 2),
     zoom,
   };
 }
@@ -226,7 +235,64 @@ export interface IsoRenderParams {
   assets: AssetStore;
   overlays: TacticalOverlayState;
   vfx?: VfxManager;
+  /** Unaligned 3rd-party units that have aggroed (ring flips from amber to enemy red). */
+  aggroedThirdPartyIds?: ReadonlySet<string>;
   nowMs: number;
+}
+
+function getAdjacentBestCover(map: MapState, pos: GridPos): 'none' | 'half' | 'full' {
+  const dirs = [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ];
+  let best: 'none' | 'half' | 'full' = 'none';
+  for (const d of dirs) {
+    const t = map.tiles[pos.y + d.y]?.[pos.x + d.x];
+    if (!t) continue;
+    if (t.kind === 'full_cover' || t.kind === 'wall') return 'full';
+    if (t.kind === 'half_cover') best = 'half';
+  }
+  return best;
+}
+
+function getFactionRingStyle(
+  unit: CombatUnit,
+  aggroedThirdPartyIds?: ReadonlySet<string>,
+): { fill: string; stroke: string; hpColor: string } {
+  if (unit.faction === 'player' || unit.faction === 'summon') {
+    return { fill: 'rgba(56, 189, 248, 0.16)', stroke: '#38bdf8', hpColor: '#38bdf8' };
+  }
+  if (unit.faction === 'npc') {
+    return { fill: 'rgba(74, 222, 128, 0.16)', stroke: '#4ade80', hpColor: '#4ade80' };
+  }
+  if (unit.faction === 'unaligned' && !aggroedThirdPartyIds?.has(unit.id)) {
+    return { fill: 'rgba(245, 158, 11, 0.18)', stroke: '#f59e0b', hpColor: '#f59e0b' };
+  }
+  // Hostile enemy or aggroed 3rd-party monster
+  return { fill: 'rgba(239, 68, 68, 0.18)', stroke: '#ef4444', hpColor: '#ef4444' };
+}
+
+function getStatusGlyph(id: string): string {
+  switch (id) {
+    case 'burn':
+      return '🔥';
+    case 'poison':
+    case 'miasma_sick':
+      return '☠';
+    case 'bleed':
+      return '🩸';
+    case 'chill':
+    case 'webbed':
+      return '❄';
+    case 'guard':
+      return '🛡';
+    case 'smoke_evade':
+      return '💨';
+    default:
+      return '✦';
+  }
 }
 
 /**
@@ -313,23 +379,29 @@ export function renderIsoScene(params: IsoRenderParams): void {
         }
       }
 
-      // Only draw enemies on currently visible tiles (respecting Fog of War)
+      // Only draw enemies/unaligned on currently visible tiles (respecting Fog of War)
       const tileUnits = unitsByTile.get(key);
       if (tileUnits) {
         for (const unit of tileUnits) {
-          if (unit.faction === 'enemy' && tile.fog !== 'visible') continue;
+          if (
+            (unit.faction === 'enemy' || unit.faction === 'unaligned') &&
+            tile.fog !== 'visible'
+          ) {
+            continue;
+          }
 
           const isActive = unit.id === activeUnitId;
-          if (isActive) {
-            drawIsoDiamond(
-              ctx,
-              pt.x,
-              pt.y,
-              camera.zoom * 0.85,
-              'rgba(111, 227, 168, 0.25)',
-              '#6fe3a8',
-            );
-          }
+          const ring = getFactionRingStyle(unit, params.aggroedThirdPartyIds);
+
+          // Faction-colored ground ring (3rd-party flips amber -> red on aggro)
+          drawIsoDiamond(
+            ctx,
+            pt.x,
+            pt.y,
+            camera.zoom * (isActive ? 0.88 : 0.74),
+            ring.fill,
+            isActive ? '#e0f2fe' : ring.stroke,
+          );
 
           const bob = isActive ? Math.sin(nowMs / 240) * 2 * camera.zoom : 0;
           const flash = params.vfx?.isUnitFlashing(unit.id, nowMs) ?? false;
@@ -356,21 +428,48 @@ export function renderIsoScene(params: IsoRenderParams): void {
 
           ctx.fillStyle = '#0b1018';
           ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
-          ctx.fillStyle =
-            unit.faction === 'enemy'
-              ? '#e05a5a'
-              : unit.faction === 'npc'
-                ? '#f0c75e'
-                : unit.faction === 'summon'
-                  ? '#7dd3fc'
-                  : '#6fe3a8';
+          ctx.fillStyle = ring.hpColor;
           ctx.fillRect(barX, barY, Math.round(barW * hpRatio), barH);
+
+          // Compact cover shield pip beside HP bar
+          const cover = getAdjacentBestCover(map, unit.pos);
+          if (cover !== 'none') {
+            const pipSize = Math.max(4, Math.round(5 * camera.zoom));
+            const pipX = barX - pipSize - 3;
+            const pipY = barY - 1;
+            ctx.fillStyle = '#0b1018';
+            ctx.fillRect(pipX - 1, pipY - 1, pipSize + 2, pipSize + 2);
+            ctx.fillStyle = cover === 'full' ? '#38bdf8' : '#94a3b8';
+            ctx.fillRect(
+              pipX,
+              cover === 'full' ? pipY : pipY + Math.floor(pipSize / 2),
+              pipSize,
+              cover === 'full' ? pipSize : Math.ceil(pipSize / 2),
+            );
+          }
+
+          // Compact overhead status & overwatch badges
+          const glyphs = unit.statuses.slice(0, 3).map((s) => getStatusGlyph(s.id));
+          if (unit.reaction) glyphs.push('👁');
+          if (glyphs.length > 0) {
+            ctx.font = `${Math.max(9, Math.round(10 * camera.zoom))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#e8eef7';
+            ctx.fillText(glyphs.join(''), Math.round(pt.x), Math.round(barY - 4));
+          }
         }
       }
     }
   }
 
-  // Pass 4: Projectiles & floating combat numbers
+  // Pass 4: Minimal floating target preview (Hit % · Damage range) & combat VFX
+  drawFloatingTargetPreview(
+    ctx,
+    camera,
+    viewportWidth,
+    viewportHeight,
+    params.overlays.targetPreview,
+  );
   if (params.vfx) {
     params.vfx.render(ctx, camera, viewportWidth, viewportHeight, nowMs);
   }

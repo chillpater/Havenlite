@@ -1,5 +1,6 @@
 import type { AudioManager } from '../audio/audioManager';
 import type { SaveManager } from '../storage/saveManager';
+import type { UiSettingsManager } from '../storage/uiSettings';
 
 export interface SettingsUiCallbacks {
   onImportSuccess: (slotIndex: 0 | 1 | 2) => void;
@@ -7,12 +8,13 @@ export interface SettingsUiCallbacks {
 }
 
 /**
- * Settings, Audio Volume & Ironman Save JSON Export/Import Modal (T7.3).
+ * Settings, Audio Volume, Combat Controls & Ironman Save JSON Export/Import Modal (T7.3).
  */
 export class SettingsUi {
   private readonly root: HTMLElement;
   private readonly audio: AudioManager;
   private readonly saves: SaveManager;
+  private readonly uiSettings: UiSettingsManager | undefined;
   private readonly cb: SettingsUiCallbacks;
   private message = '';
 
@@ -21,27 +23,38 @@ export class SettingsUi {
     audio: AudioManager,
     saves: SaveManager,
     callbacks: SettingsUiCallbacks,
+    uiSettings?: UiSettingsManager,
   ) {
     this.root = document.createElement('div');
     this.root.className = 'screen-overlay settings-overlay';
     container.appendChild(this.root);
     this.audio = audio;
     this.saves = saves;
+    this.uiSettings = uiSettings;
     this.cb = callbacks;
   }
 
   render(activeSlot: (0 | 1 | 2) | null): void {
     const cfg = this.audio.getSettings();
+    const uiCfg = this.uiSettings?.getSettings() ?? { twoClickConfirm: false };
 
     this.root.innerHTML = `
       <div class="screen-card">
         <header class="muster-header">
           <div>
             <h2>Settings & Save Backup</h2>
-            <p class="subtitle">Audio controls and Ironman JSON export/import.</p>
+            <p class="subtitle">Audio, combat controls, and Ironman JSON export/import.</p>
           </div>
           <button class="btn-secondary" data-close-settings="1">Close</button>
         </header>
+
+        <div class="slot-card">
+          <div class="slot-head"><span>Combat Controls</span></div>
+          <label class="gear-row">
+            <span>Two-Click Combat Confirmation (PC) — click once to preview, click again to confirm</span>
+            <input type="checkbox" ${uiCfg.twoClickConfirm ? 'checked' : ''} data-two-click="1" />
+          </label>
+        </div>
 
         <div class="slot-card">
           <label class="gear-row">
@@ -80,6 +93,16 @@ export class SettingsUi {
         </div>
       </div>
     `;
+
+    this.root
+      .querySelector<HTMLInputElement>('[data-two-click]')
+      ?.addEventListener('change', (e) => {
+        this.uiSettings?.updateSettings({
+          twoClickConfirm: (e.target as HTMLInputElement).checked,
+        });
+        this.audio.playSfx('click');
+        this.render(activeSlot);
+      });
 
     this.root
       .querySelector<HTMLInputElement>('[data-music-vol]')

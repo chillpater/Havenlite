@@ -6,14 +6,19 @@ import {
   type GameMode,
 } from '../core/types';
 
+export type DockTabId = 'weapon' | 'magic' | 'items' | 'utility';
+
 export interface HudActionButton {
   id: string;
   label: string;
   apCost: number;
+  tab: DockTabId;
   hotkey?: string;
   disabled?: boolean;
   active?: boolean;
   cooldownRemaining?: number;
+  chargesRemaining?: number;
+  contextual?: boolean;
 }
 
 export interface CombatHudViewModel {
@@ -21,24 +26,48 @@ export interface CombatHudViewModel {
   difficulty: Difficulty;
   floorLabel: string;
   activeUnit: CombatUnit | null;
+  moveSelected: boolean;
+  moveDisabled: boolean;
+  activeTab: DockTabId;
   actions: readonly HudActionButton[];
+  contextualAction?: HudActionButton | null;
+  previewApCost?: number | null;
+  pendingConfirmLabel?: string | null;
   statusMessage?: string;
+  combatLog?: readonly string[];
 }
 
 export interface CombatHudCallbacks {
+  onSelectMove: () => void;
+  onSelectTab: (tab: DockTabId) => void;
   onSelectAction: (actionId: string) => void;
   onHoverAction: (apCost: number | null) => void;
+  onConfirmPending?: () => void;
+  onCancelPending?: () => void;
   onEndTurn: () => void;
   onRecenterCamera: () => void;
+  onCycleZoom?: () => void;
+  onOpenSettings?: () => void;
 }
 
+const TAB_LABELS: ReadonlyArray<{ id: DockTabId; label: string }> = [
+  { id: 'weapon', label: 'Weapon' },
+  { id: 'magic', label: 'Magic' },
+  { id: 'items', label: 'Items' },
+  { id: 'utility', label: 'Utility' },
+];
+
 /**
- * Responsive Combat HUD & Action Dock (T2.6).
- * Pointer-events safe: container passes through clicks to the canvas while controls capture taps.
+ * Minimalist Tactical Frame Combat HUD & Categorized Action Dock.
+ * - Explicit Move mode + 4 always-visible tabs (Weapon, Magic, Items, Utility)
+ * - Segmented 100-AP Bar with 50-AP Burst line & live hover spend preview
+ * - Contextual interaction highlight, collapsible Combat Log, Zoom Cycle & Settings
  */
 export class CombatHud {
   private readonly root: HTMLElement;
   private readonly cb: CombatHudCallbacks;
+  private logOpen = false;
+  private lastVm: CombatHudViewModel | null = null;
 
   constructor(container: HTMLElement, callbacks: CombatHudCallbacks) {
     this.root = document.createElement('div');
@@ -48,33 +77,122 @@ export class CombatHud {
   }
 
   render(vm: CombatHudViewModel): void {
+    this.lastVm = vm;
     const unit = vm.activeUnit;
+    const isPlayerTurn = Boolean(unit && (unit.faction === 'player' || unit.faction === 'summon'));
     const apSpent = unit?.apSpentThisTurn ?? 0;
     const apLeft = unit?.apRemaining ?? 0;
+    const previewCost = Math.max(0, vm.previewApCost ?? 0);
     const inBurst = apSpent > BURST_AP_THRESHOLD;
+    const previewEntersBurst = previewCost > 0 && apSpent + previewCost > BURST_AP_THRESHOLD;
 
-    const actionsHtml = vm.actions
-      .map((act) => {
-        const willBurst = apSpent + act.apCost > BURST_AP_THRESHOLD;
-        const burstTag = willBurst ? '<span class="burst-pill">BURST</span>' : '';
-        const cdTag =
-          act.cooldownRemaining && act.cooldownRemaining > 0
-            ? `<span class="cd-pill">CD ${act.cooldownRemaining}</span>`
-            : '';
-        const keyTag = act.hotkey ? `<kbd>${act.hotkey}</kbd>` : '';
-        return `
-          <button
-            class="hud-action-btn ${act.active ? 'is-active' : ''} ${willBurst ? 'is-burst' : ''}"
-            data-action-id="${act.id}"
-            data-ap-cost="${act.apCost}"
-            ${act.disabled ? 'disabled' : ''}
-          >
-            <span class="act-top">${keyTag}<span>${act.label}</span></span>
-            <span class="act-meta">${act.apCost} AP ${burstTag} ${cdTag}</span>
-          </button>
-        `;
-      })
-      .join('');
+    // Compute segmented 100-AP bar percentages (0..50 safe left half, 50..100 burst right half)
+    const spentPct = Math.max(0, Math.min(100, (apSpent / MAX_AP_PER_TURN) * 100));
+    const previewEndPct = Math.max(
+      spentPct,
+      Math.min(100, ((apSpent + previewCost) / MAX_AP_PER_TURN) * 100),
+    );
+    const previewWidthPct = Math.max(0, previewEndPct - spentPct);
+
+    const hpPct = unit
+      ? Math.max(0, Math.min(100, Math.round((unit.hp / Math.max(1, unit.maxHp)) * 100)))
+      : 0;
+
+    // Count actions per tab so empty tabs stay visible in their exact slot but disabled
+    const tabCounts: Record<DockTabId, number> = {
+      weapon: 0,
+      magic: 0,
+      items: 0,
+      utility: 0,
+    };
+    for (const act of vm.actions) {
+      tabCounts[act.tab] += 1;
+    }
+
+    const tabsHtml = TAB_LABELS.map((tab) => {
+      const count = tabCounts[tab.id];
+      const isSelected = !vm.moveSelected && vm.activeTab === tab.id;
+      const isEmpty = count === 0;
+      return `
+        <button
+          type="button"
+          class="dock-tab-btn ${isSelected ? 'is-selected' : ''}"
+          data-dock-tab="${tab.id}"
+          ${isEmpty || !isPlayerTurn ? 'disabled' : ''}
+          title="${isEmpty ? `No ${tab.label} actions available` : `${tab.label} (${count})`}"
+        >
+          ${tab.label}
+        </button>
+      `;
+    }).join('');
+
+    const visibleActions = vm.actions.filter((a) => a.tab === vm.activeTab);
+
+    const renderActionBtn = (act: HudActionButton, isCtx = false): string => {
+      const willBurst = apSpent + act.apCost > BURST_AP_THRESHOLD;
+      const burstTag = willBurst ? '<span class="burst-pill">BURST</span>' : '';
+      const cdTag =
+        act.cooldownRemaining && act.cooldownRemaining > 0
+          ? `<span class="cd-pill">CD ${act.cooldownRemaining}</span>`
+          : '';
+      const chargeTag =
+        typeof act.chargesRemaining === 'number'
+          ? `<span class="charge-pill">×${act.chargesRemaining}</span>`
+          : '';
+      const keyTag = act.hotkey ? `<kbd>${act.hotkey}</kbd>` : '';
+      return `
+        <button
+          type="button"
+          class="hud-action-btn ${act.active ? 'is-active' : ''} ${willBurst ? 'is-burst' : ''} ${isCtx ? 'is-contextual' : ''}"
+          data-action-id="${act.id}"
+          data-ap-cost="${act.apCost}"
+          ${act.disabled || !isPlayerTurn ? 'disabled' : ''}
+        >
+          <span class="act-top">${keyTag}<span>${act.label}</span>${chargeTag}</span>
+          <span class="act-meta">${act.apCost} AP ${burstTag} ${cdTag}</span>
+        </button>
+      `;
+    };
+
+    const actionsHtml = visibleActions.map((act) => renderActionBtn(act, false)).join('');
+    const ctxHtml = vm.contextualAction ? renderActionBtn(vm.contextualAction, true) : '';
+
+    const logEntries = vm.combatLog ?? [];
+    const logDrawerHtml = this.logOpen
+      ? `
+        <div class="combat-log-drawer">
+          <div class="combat-log-head">
+            <span>Combat Log</span>
+            <button type="button" class="hud-mini-close" data-toggle-log="1">✕</button>
+          </div>
+          <div class="combat-log-list">
+            ${
+              logEntries.length === 0
+                ? '<div class="combat-log-item muted">No events yet.</div>'
+                : logEntries
+                    .slice(-14)
+                    .reverse()
+                    .map((line) => `<div class="combat-log-item">${line}</div>`)
+                    .join('')
+            }
+          </div>
+        </div>
+      `
+      : '';
+
+    const confirmHtml =
+      vm.pendingConfirmLabel && isPlayerTurn
+        ? `
+          <div class="pending-confirm-group">
+            <button type="button" class="hud-confirm-btn" data-confirm-pending="1">
+              Confirm: ${vm.pendingConfirmLabel}
+            </button>
+            <button type="button" class="hud-cancel-btn" data-cancel-pending="1" title="Cancel (Esc)">
+              ✕
+            </button>
+          </div>
+        `
+        : '';
 
     this.root.innerHTML = `
       <div class="hud-top-right">
@@ -82,35 +200,102 @@ export class CombatHud {
           🔒 ${vm.mode.toUpperCase()} · ${vm.difficulty.toUpperCase()}
         </span>
         <span class="floor-badge">${vm.floorLabel}</span>
-        <button class="hud-icon-btn" data-recenter="1" title="Recenter Camera (R)">⌖</button>
+        <button type="button" class="hud-icon-btn ${this.logOpen ? 'is-active' : ''}" data-toggle-log="1" title="Combat Log">📜</button>
+        <button type="button" class="hud-icon-btn" data-zoom-cycle="1" title="Cycle Zoom (Z)">🔍</button>
+        <button type="button" class="hud-icon-btn" data-recenter="1" title="Recenter Camera (R)">⌖</button>
+        <button type="button" class="hud-icon-btn" data-open-settings="1" title="Settings">⚙</button>
       </div>
+
+      ${logDrawerHtml}
 
       ${vm.statusMessage ? `<div class="hud-toast">${vm.statusMessage}</div>` : ''}
 
-      <div class="hud-bottom-dock">
+      <div class="hud-bottom-dock ${isPlayerTurn ? '' : 'is-enemy-turn'}">
         <div class="unit-card">
-          <div class="unit-name">${unit ? unit.name : 'No Active Unit'}</div>
+          <div class="unit-head-row">
+            <div class="unit-name">
+              ${unit ? (isPlayerTurn ? unit.name : `Enemy Turn · ${unit.name}`) : 'No Active Unit'}
+            </div>
+            ${unit ? `<span class="unit-hp-num">HP ${unit.hp}/${unit.maxHp}</span>` : ''}
+          </div>
           ${
             unit
               ? `
-                <div class="unit-bars">
-                  <span>HP ${unit.hp}/${unit.maxHp}</span>
-                  <span class="${inBurst ? 'burst-text' : ''}">AP ${apLeft}/${MAX_AP_PER_TURN}</span>
+                <div class="hp-meter"><div class="hp-meter-fill" style="width:${hpPct}%"></div></div>
+                <div class="ap-meter-wrap" title="Spent ${apSpent}/${MAX_AP_PER_TURN} AP · Burst threshold at ${BURST_AP_THRESHOLD} AP (+35 CT)">
+                  <div class="ap-meter-track">
+                    <div class="ap-meter-safe-zone"></div>
+                    <div class="ap-meter-burst-zone"></div>
+                    <div class="ap-meter-spent ${inBurst ? 'is-burst' : ''}" style="width:${spentPct}%"></div>
+                    ${
+                      previewWidthPct > 0
+                        ? `<div class="ap-meter-preview ${previewEntersBurst ? 'is-burst' : ''}" style="left:${spentPct}%;width:${previewWidthPct}%"></div>`
+                        : ''
+                    }
+                    <div class="ap-meter-burst-line"></div>
+                  </div>
+                  <div class="ap-meter-labels">
+                    <span class="${inBurst || previewEntersBurst ? 'burst-text' : ''}">
+                      AP ${apLeft}/${MAX_AP_PER_TURN}${previewCost > 0 ? ` (-${previewCost})` : ''}
+                    </span>
+                    <span class="ap-burst-tag ${inBurst || previewEntersBurst ? 'is-hot' : ''}">
+                      50 BURST
+                    </span>
+                  </div>
                 </div>
               `
               : ''
           }
         </div>
-        <div class="action-strip">${actionsHtml}</div>
-        <button
-          class="hud-end-btn"
-          data-end-turn="1"
-          ${!unit || unit.faction !== 'player' ? 'disabled' : ''}
-        >
-          End Turn
-        </button>
+
+        <div class="dock-center">
+          <div class="dock-nav-row">
+            <button
+              type="button"
+              class="dock-move-btn ${vm.moveSelected ? 'is-active' : ''}"
+              data-select-move="1"
+              ${vm.moveDisabled || !isPlayerTurn ? 'disabled' : ''}
+              title="Move Mode (1)"
+            >
+              <kbd>1</kbd> Move
+            </button>
+            <div class="dock-tabs" role="tablist">${tabsHtml}</div>
+          </div>
+          <div class="action-strip">
+            ${ctxHtml}
+            ${
+              vm.moveSelected
+                ? '<span class="dock-mode-hint">Select a highlighted tile to move (teal = safe, amber = Burst +35 CT)</span>'
+                : actionsHtml || '<span class="dock-mode-hint">No actions in this tab.</span>'
+            }
+          </div>
+        </div>
+
+        <div class="dock-right">
+          ${confirmHtml}
+          <button
+            type="button"
+            class="hud-end-btn"
+            data-end-turn="1"
+            ${!isPlayerTurn ? 'disabled' : ''}
+          >
+            End Turn
+          </button>
+        </div>
       </div>
     `;
+
+    this.root
+      .querySelector<HTMLButtonElement>('[data-select-move]')
+      ?.addEventListener('click', () => {
+        this.cb.onSelectMove();
+      });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-dock-tab]').forEach((btn) => {
+      const tab = btn.dataset['dockTab'] as DockTabId | undefined;
+      if (!tab) return;
+      btn.addEventListener('click', () => this.cb.onSelectTab(tab));
+    });
 
     this.root.querySelectorAll<HTMLButtonElement>('[data-action-id]').forEach((btn) => {
       const id = btn.dataset['actionId'];
@@ -121,12 +306,35 @@ export class CombatHud {
       btn.addEventListener('mouseleave', () => this.cb.onHoverAction(null));
     });
 
+    this.root
+      .querySelector<HTMLButtonElement>('[data-confirm-pending]')
+      ?.addEventListener('click', () => this.cb.onConfirmPending?.());
+
+    this.root
+      .querySelector<HTMLButtonElement>('[data-cancel-pending]')
+      ?.addEventListener('click', () => this.cb.onCancelPending?.());
+
     this.root.querySelector<HTMLButtonElement>('[data-end-turn]')?.addEventListener('click', () => {
       this.cb.onEndTurn();
     });
 
     this.root.querySelector<HTMLButtonElement>('[data-recenter]')?.addEventListener('click', () => {
       this.cb.onRecenterCamera();
+    });
+
+    this.root
+      .querySelector<HTMLButtonElement>('[data-zoom-cycle]')
+      ?.addEventListener('click', () => this.cb.onCycleZoom?.());
+
+    this.root
+      .querySelector<HTMLButtonElement>('[data-open-settings]')
+      ?.addEventListener('click', () => this.cb.onOpenSettings?.());
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-toggle-log]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.logOpen = !this.logOpen;
+        if (this.lastVm) this.render(this.lastVm);
+      });
     });
   }
 
