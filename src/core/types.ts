@@ -46,25 +46,40 @@ export type MagicTreeId =
 
 export type SkillTreeId = 'stats' | ItemTreeId | MagicTreeId;
 
+export type SkillNodeKind = 'stat' | 'active' | 'passive';
+
+export interface ActiveSkillMeta {
+  apCost: number;
+  cooldown: number;
+  range: number;
+  isReaction?: boolean;
+}
+
 export interface SkillNodeDef {
   id: string;
   treeId: SkillTreeId;
   name: string;
   description: string;
+  nodeKind: SkillNodeKind;
   maxRank: number; // 5–10 ranks per node
   prerequisites: string[];
-  /** If set, only heroes of one of these races may unlock this node. */
-  allowedRaces?: RaceId[];
-  /** Optional active skill unlocked when rank >= 1. */
+  /** Steady numerical % bonus per rank beyond Rank 1 (e.g. 8 = +8% per rank). */
+  scalingPerRankPct?: number;
+  /** Present when nodeKind === 'active'. */
+  activeSkill?: ActiveSkillMeta;
+  /** Optional active skill ID unlocked when rank >= 1. */
   grantsSkillId?: string;
 }
 
 export interface SkillTreeDef {
   id: SkillTreeId;
   name: string;
+  hub: 'martial' | 'magic';
   category: 'stats' | 'item' | 'magic';
-  /** If set, only heroes of this race can access the tree. */
+  /** If set, only heroes of this race can access the tree (e.g. Dwarf Blunderbuss, Elf Summoning). */
   exclusiveRace?: RaceId;
+  /** Races that cannot access this tree because it is replaced by their racial swap (e.g. Dwarf loses Bow, Elf loses Dark). */
+  excludedRaces?: RaceId[];
   nodes: SkillNodeDef[];
 }
 

@@ -125,12 +125,18 @@
   - **Vitality** (HP), **Might** (melee damage & carry), **Agility** (accuracy, evade & crit), **Intellect** (magic & summon potency), **Resolve** (miasma & status resistance), **Perception** (ranged accuracy & Fog of War sight).
 - **3 Launch Races (v1.0):**
   - **Human** (starter), **Dwarf** (Guildhall unlock), **Elf** (Guildhall unlock).
-  - Each race grants innate stat affinities, **race-specific node options** inside shared skill trees, and exclusive racial trees (Dwarf: Blunderbuss; Elf: Animal Summoning).
-- **Classless Skill Tree Architecture:**
-  - **Progression:** **1 Skill Point per hero level**, **8–10 nodes per tree**, **5–10 levels/ranks per node**, **no respec**.
-  - **Stat Tree:** Open from Level 0.
-  - **7 Item Skill Trees:** `Polearm`, `Bow`, `Heavy (Axe/Mace)`, `Sword`, `Knife`, `Potions`, and `Blunderbuss` *(Dwarf-only)*. Locked until the hero uses that item in battle (bypassed permanently once a hero with 5+ points in that tree retires to the Training Yard).
-  - **7 Magic Skill Trees:** `Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark`, and `Animal Summoning` *(Elf-only)*. Opened via using the matching **magic scroll** in battle (requires Magic Tower; bypassed permanently once a hero with 5+ points retires to the Magic Tower).
+  - Racial identity is driven by innate racial traits and **6-spoke hub swaps** (no extra racial side-nodes inside shared trees):
+    - **Dwarf:** `Blunderbuss` replaces `Bow` on the Martial Hub (Dwarves cannot use `Bow`).
+    - **Elf:** `Animal Summoning` replaces `Dark` on the Magic Hub (Elves cannot use `Dark`).
+- **Two-Hub 6-Spoke Skill Tree Architecture:**
+  - **Hub 1 — Martial / Stat Hub:** Central **6-Stat Hub** (open from Level 0) with **6 Item Skill Trees** radiating visually outward: `Polearm`, `Bow` *(Dwarf: `Blunderbuss`)*, `Heavy (Axe/Mace)`, `Sword`, `Knife`, `Potions`. Unlock purely via **battle use** or **Training Yard 5-pt retirement** (no stat-point gate required).
+  - **Hub 2 — Direct 6-Spoke Magic Wheel:** Separate hub with the **Magic Tower** icon at the center (no extra center nodes) and **6 Magic Skill Trees** radiating straight out: `Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark` *(Elf: `Animal Summoning`)*. Unlock via **Magic Tower + matching scroll use** or **Magic Tower 5-pt retirement**.
+  - **Node Structure & Scaling:**
+    - **9 bespoke nodes per Item/Magic tree:** **5–6 Active Skills** + **3–4 Carry-Over Passives**.
+    - **1-Rank Pass-Through:** Investing **1 Skill Point** in a parent node immediately unlocks its children; **Ranks 2–10** are optional mastery scaling.
+    - **Pure Numerical Scaling:** Rank 1 unlocks an active skill; Ranks 2–10 add steady % damage, healing, or accuracy scaling.
+    - **Weapon-Bound Actives + Carry-Over Passives:** Active weapon skills require that matching weapon equipped, while **passive nodes remain active even when switching weapons**.
+    - **Progression:** 1 Skill Point per hero level, 5–10 ranks per node, no respec.
   - **Animal Summoning (Elf-only):** Summoned animals act on the 100-AP timeline under player control, max 1 active summon per caster, scaling with Intellect and node level.
 - **Equipment Slots & Gear Recovery:**
   - **4 Equipment Slots:** **Weapon**, **Armor**, **Trinket** (e.g., Waystone), and **Consumable**.
