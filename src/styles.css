@@ -935,3 +935,109 @@ button:disabled {
 .onboarding-tip p {
   color: var(--muted);
 }
+
+/* 2-Hub Hexagonal 6-Spoke Constellation Skill Wheel */
+.constellation-wheel {
+  position: relative;
+  width: min(560px, 100%);
+  height: 224px;
+  margin: 0 auto;
+  border-radius: 12px;
+  background: radial-gradient(
+    circle at center,
+    rgba(30, 48, 68, 0.55) 0%,
+    rgba(12, 16, 23, 0.65) 75%
+  );
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.constellation-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.constellation-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 108px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 2px solid #38bdf8;
+  background: #142436;
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.constellation-center.is-selected {
+  border-color: var(--accent);
+  background: #183a2c;
+  box-shadow: 0 0 14px rgba(111, 227, 168, 0.35);
+}
+
+.constellation-center.is-magic-anchor {
+  border-color: #c084fc;
+  background: #241838;
+  cursor: default;
+}
+
+.cc-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.cc-label {
+  white-space: nowrap;
+}
+
+.constellation-spoke {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #141c28;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.constellation-spoke.is-open {
+  border-color: #38bdf8;
+  color: var(--text);
+}
+
+.constellation-spoke.is-selected {
+  border-color: var(--accent);
+  background: #1d382e;
+  color: #ecfdf5;
+  box-shadow: 0 0 10px rgba(111, 227, 168, 0.32);
+}
+
+.spoke-pts {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+  font-size: 0.68rem;
+  font-family: monospace;
+}

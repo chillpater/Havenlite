@@ -5,6 +5,7 @@ import { computeAttackPreview, resolveAttack, type SkillAttackSpec } from './cor
 import {
   buildBossTimelineEvents,
   buildHeroCombatActions,
+  computeHeroCombatBonuses,
   DEFAULT_MELEE_SPEC,
   DEFAULT_RANGED_SPEC,
   findContextualInteraction,
@@ -1130,7 +1131,10 @@ function bootstrap(): void {
       if (!target) return;
 
       try {
-        const outcome = resolveAttack(expedition.map, active, target, spec, rng);
+        const bonuses = computeHeroCombatBonuses(hero, Boolean(spec.isMagic));
+        const outcome = resolveAttack(expedition.map, active, target, spec, rng, {
+          bonusDamage: bonuses.bonusDamage,
+        });
         expedition.combat.units = expedition.combat.units.map((u) => {
           if (u.id === active.id) return outcome.attacker;
           if (u.id === target.id) return outcome.defender;
@@ -1219,7 +1223,13 @@ function bootstrap(): void {
               dist <= spec.range &&
               (dist <= 1 || hasLineOfSight(expedition.map, active.pos, target.pos))
             ) {
-              const prev = computeAttackPreview(expedition.map, active, target, spec);
+              const bonuses = computeHeroCombatBonuses(
+                getActiveHero(active),
+                Boolean(spec.isMagic),
+              );
+              const prev = computeAttackPreview(expedition.map, active, target, spec, {
+                bonusDamage: bonuses.bonusDamage,
+              });
               overlays.targetPreview = { pos: target.pos, ...prev };
               hoveredApCost = spec.apCost;
             } else {

@@ -4,6 +4,7 @@ import { resolveAttack } from './combat';
 import {
   buildBossTimelineEvents,
   buildHeroCombatActions,
+  computeHeroCombatBonuses,
   findContextualInteraction,
   formatHitFloatingText,
 } from './combatActions';
@@ -198,5 +199,30 @@ describe('Combat UI Action Dock, Boss Timeline & Elemental Affinity', () => {
     setTile(map, { x: 2, y: 2 }, { kind: 'stairs' });
     const ctxStairs = findContextualInteraction(map, heroUnit, [heroUnit], false);
     expect(ctxStairs?.kind).toBe('stairs');
+  });
+
+  it('uses authored activeSkill AP/range/cooldown and applies Carry-Over Passives from other weapon trees', () => {
+    const hero = makeHero();
+    const swordPassive = SKILL_TREES.sword.nodes.find((n) => n.nodeKind === 'passive');
+    expect(swordPassive).toBeDefined();
+    if (swordPassive) {
+      // Hero has Iron Spear (polearm) equipped, plus a Sword Carry-Over Passive at rank 5
+      hero.skillProgress.nodeRanks[swordPassive.id] = 5;
+    }
+    const bonuses = computeHeroCombatBonuses(hero, false);
+    expect(bonuses.passiveBonusPct).toBeGreaterThan(0);
+    expect(bonuses.bonusDamage).toBeGreaterThan(0);
+
+    const polearmNode = SKILL_TREES.polearm.nodes.find((n) => n.id === FIRST_POLEARM_ACTIVE);
+    const { village } = buildInitialVillageFromIntro([], {
+      survivingHeroIds: [],
+      rescuedNpcIds: [],
+      lostVillagerIds: [],
+    });
+    const { attackSpecs } = buildHeroCombatActions(makeUnit(), hero, village, null, false);
+    const spec = attackSpecs.get(FIRST_POLEARM_ACTIVE);
+    expect(spec?.apCost).toBe(polearmNode?.activeSkill?.apCost);
+    expect(spec?.range).toBe(polearmNode?.activeSkill?.range);
+    expect(spec?.cooldown).toBe(polearmNode?.activeSkill?.cooldown);
   });
 });

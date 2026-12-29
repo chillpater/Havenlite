@@ -52,22 +52,59 @@ export class SkillTreeUi {
     const unlocked = isTreeUnlockedForHero(hero, village, activeTree.id);
 
     const spokes = this.activeHub === 'martial' ? martialSpokes : magicSpokes;
-    const centerBtnHtml =
+
+    // 6 hexagonal spoke vertices in percentage coordinates around center (50, 50)
+    const hexCoords: ReadonlyArray<{ x: number; y: number }> = [
+      { x: 50, y: 12 }, // Top
+      { x: 84, y: 31 }, // Top-Right
+      { x: 84, y: 69 }, // Bottom-Right
+      { x: 50, y: 88 }, // Bottom
+      { x: 16, y: 69 }, // Bottom-Left
+      { x: 16, y: 31 }, // Top-Left
+    ];
+
+    const svgLinesHtml = spokes
+      .map((treeId, i) => {
+        const pt = hexCoords[i] ?? { x: 50, y: 50 };
+        const isOpen = isTreeUnlockedForHero(hero, village, treeId);
+        const isSelected = treeId === this.selectedTreeId;
+        const stroke = isSelected
+          ? '#6fe3a8'
+          : isOpen
+            ? 'rgba(56, 189, 248, 0.7)'
+            : 'rgba(148, 163, 184, 0.25)';
+        const width = isSelected ? 2.6 : isOpen ? 1.8 : 1.1;
+        return `<line x1="50" y1="50" x2="${pt.x}" y2="${pt.y}" stroke="${stroke}" stroke-width="${width}" stroke-dasharray="${isOpen ? '' : '3 3'}" />`;
+      })
+      .join('');
+
+    const centerNodeHtml =
       this.activeHub === 'martial'
-        ? `<button class="chip-btn ${this.selectedTreeId === 'stats' ? 'is-selected' : ''}" data-select-tree="stats">★ 6-Stat Hub (Open)</button>`
-        : `<span class="lock-pill">✦ Magic Tower Lv.${village.buildingLevels.magic_tower}</span>`;
+        ? `<button type="button" class="constellation-center ${this.selectedTreeId === 'stats' ? 'is-selected' : ''}" data-select-tree="stats" title="Always-open 6-Stat Hub">
+             <span class="cc-icon">★</span>
+             <span class="cc-label">6-Stat Hub</span>
+           </button>`
+        : `<div class="constellation-center is-magic-anchor" title="Magic Tower Level ${village.buildingLevels.magic_tower}">
+             <span class="cc-icon">✦</span>
+             <span class="cc-label">Magic Tower Lv.${village.buildingLevels.magic_tower}</span>
+           </div>`;
 
     const spokesHtml = spokes
-      .map((treeId) => {
+      .map((treeId, i) => {
         const t = SKILL_TREES[treeId];
+        const pt = hexCoords[i] ?? { x: 50, y: 50 };
         const isOpen = isTreeUnlockedForHero(hero, village, treeId);
         const pts = getPointsInvestedInTree(hero, treeId);
+        const isSelected = treeId === this.selectedTreeId;
         return `
           <button
-            class="chip-btn ${treeId === this.selectedTreeId ? 'is-selected' : ''}"
+            type="button"
+            class="constellation-spoke ${isSelected ? 'is-selected' : ''} ${isOpen ? 'is-open' : 'is-locked'}"
+            style="left:${pt.x}%; top:${pt.y}%;"
             data-select-tree="${treeId}"
           >
-            ${isOpen ? '●' : '🔒'} ${t.name}${pts > 0 ? ` [${pts}]` : ''}
+            <span>${isOpen ? '●' : '🔒'} ${t.name}</span>
+            ${pts > 0 ? `<span class="spoke-pts">${pts}</span>` : ''}
           </button>
         `;
       })
@@ -146,8 +183,12 @@ export class SkillTreeUi {
           </button>
         </div>
 
-        <div class="picker-row">
-          ${centerBtnHtml}
+        <div class="constellation-wheel">
+          <svg class="constellation-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="50,12 84,31 84,69 50,88 16,69 16,31" fill="rgba(15, 22, 34, 0.45)" stroke="rgba(148, 163, 184, 0.16)" stroke-width="0.6" />
+            ${svgLinesHtml}
+          </svg>
+          ${centerNodeHtml}
           ${spokesHtml}
         </div>
 

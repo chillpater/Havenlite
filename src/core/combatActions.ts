@@ -5,7 +5,7 @@ import type { AttackOutcome, SkillAttackSpec } from './combat';
 import type { BossEncounterMeta } from './encounters';
 import { manhattanDistance } from './grid';
 import { SEND_SAFE_AP_COST } from './objectives';
-import { getAvailableActiveSkillsForHero } from './progression';
+import { getAvailableActiveSkillsForHero, getCarryOverPassivesForHero } from './progression';
 import type {
   CombatUnit,
   DungeonObject,
@@ -72,6 +72,28 @@ function getWeaponBaseRange(itemTreeId?: ItemTreeId): number {
   }
 }
 
+/**
+ * Aggregates Hero stat bonuses (Might / Intellect / Agility) and Carry-Over Passives
+ * from ALL skill trees (remaining active even when switching weapons).
+ */
+export function computeHeroCombatBonuses(
+  hero: Hero | null,
+  isMagic: boolean,
+): { bonusDamage: number; passiveBonusPct: number; evadeBonus: number } {
+  if (!hero) return { bonusDamage: 0, passiveBonusPct: 0, evadeBonus: 0 };
+  const passives = getCarryOverPassivesForHero(hero);
+  const passiveBonusPct = passives.reduce((sum, p) => sum + p.bonusPct, 0);
+  const statVal = isMagic ? hero.baseStats.intellect : hero.baseStats.might;
+  const statBonus = Math.max(0, Math.floor((statVal - 5) / 2));
+  const passiveDmg = Math.floor(passiveBonusPct / 15);
+  const evadeBonus = Math.max(0, Math.floor((hero.baseStats.agility - 5) * 2));
+  return {
+    bonusDamage: statBonus + passiveDmg,
+    passiveBonusPct,
+    evadeBonus,
+  };
+}
+
 function buildSkillSpecFromNode(
   node: SkillNodeDef,
   rank: number,
@@ -79,13 +101,13 @@ function buildSkillSpecFromNode(
   isMagic: boolean,
   weaponTree?: ItemTreeId,
 ): SkillAttackSpec {
-  const depth = node.prerequisites.length;
+  const meta = node.activeSkill;
   const baseDmg = isMagic ? 10 : weaponTree === 'heavy' ? 12 : weaponTree === 'knife' ? 8 : 9;
   const spec: SkillAttackSpec = {
     id: node.id,
-    apCost: (isMagic ? 30 : 25) + Math.min(2, depth) * 5,
-    cooldown: depth >= 1 ? Math.min(3, depth) : 0,
-    range: isMagic ? 5 : getWeaponBaseRange(weaponTree),
+    apCost: meta?.apCost ?? (isMagic ? 30 : 25),
+    cooldown: meta?.cooldown ?? 0,
+    range: meta?.range ?? (isMagic ? 5 : getWeaponBaseRange(weaponTree)),
     baseDamage: Math.max(1, Math.round(baseDmg * scalingMultiplier)),
     baseAccuracy: isMagic ? 92 : 86 + Math.min(10, rank),
     critChance: weaponTree === 'knife' ? 25 : 15,
