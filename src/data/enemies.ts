@@ -113,6 +113,18 @@ export const MONSTER_FAMILIES: readonly MonsterFamilyBand[] = [
         trait: 'Disciplined Bruiser — sturdy frontline melee fighter',
       },
       {
+        id: 'orc_warrior',
+        name: 'Orc Warrior',
+        family: 'goblinoids',
+        role: 'brute',
+        baseHp: 26,
+        baseDamage: 10,
+        attackRange: 1,
+        attackApCost: 28,
+        xpReward: 34,
+        trait: 'Battleaxe Fighter — sturdy axe-wielding orc frontline warrior',
+      },
+      {
         id: 'orc_shaman',
         name: 'Orc Shaman',
         family: 'goblinoids',
