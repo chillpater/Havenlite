@@ -166,7 +166,7 @@
        - **Goblin Wolf-Rider (Miasma Burst Town Raid only):** Wolf and Goblin are two separate enemies occupying the same tile — targeted attacks roll **75% Wolf / 25% Goblin**, while AoE damage affects **both**.
        - **Great Hob (`2×2`):** A hobgoblin that lived long enough and ate enough for a 2nd growth spurt — bigger, fatter, stronger, just as dumb (never Bursts); has a **Charge** attack that smashes through destructible cover.
        - **Goblin Alchemist:** Throws **Smoke Screen** potions (severely reduces ranged projectile hit chance) and **Trip Vine** potions (doubles movement AP cost **into and out of** the affected square).
-    2. **F11–20 · Werebeasts** (Wererat Skulker, Bloodtracker, Packrunner, Werewolf Hunter, Werebear `2×2`, Moonhowl Alpha) — blood frenzy & bleed scaling.
+    2. **F11–20 · Ratkin** (Ratkin Skulker, Plague-Slinger, Gutter-Runner, Storm-Vermin, Rat-Ogre `2×2`, Plague-Priest, Packmaster, Boss: Plague-Lord) — swarm flanking & plague attrition; weak to Fire. *(Werebeasts reserved for a future overland sequel.)*
     3. **F21–30 · Reptiles** (Giant Lizard, Ambush Stalker, Venom Spitter, Lizardfolk Spearman, Serpent Hierophant) — poison resistance & Fog ambush; weak to Frost.
     4. **F31–40 · Fungoloids** (Mushroom Sporeling, Spore-Bomber, Cordyceps Carrier, Myconid Sporecaster, Fungal Sovereign) — death spore clouds/miasma; weak to Fire.
     5. **F41–50 · Trolls & Hags** (Cave Troll `2×2`, Bile-Troll `2×2`, Miasma Hag, Hex-Weaver, Coven Matron) — Troll HP regeneration halted by Fire; Hag hexes.

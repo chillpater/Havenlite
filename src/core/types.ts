@@ -175,7 +175,7 @@ export interface Hero {
 
 export type MonsterFamilyId =
   | 'goblinoids' // Floors 1–10: goblins, orcs, hobgoblins
-  | 'werebeasts' // Floors 11–20: wererats, werewolves, werebears
+  | 'ratkin' // Floors 11–20: ratkin skulkers, plague-slingers, storm-vermin, rat-ogres
   | 'reptiles' // Floors 21–30: giant lizards, lizardfolk, snakefolk
   | 'fungoloids' // Floors 31–40: mushroom folk, cordyceps hosts
   | 'trolls_hags' // Floors 41–50: trolls, hags

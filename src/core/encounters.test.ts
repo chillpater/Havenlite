@@ -44,7 +44,7 @@ describe('10 monster families, 3rd-party aggro, and unique bosses', () => {
   it('rotates through all 10 locked monster families every 10 floors and applies ±30% elemental multipliers', () => {
     expect(MONSTER_FAMILIES).toHaveLength(10);
     expect(getFamilyBandForFloor(1).family).toBe('goblinoids');
-    expect(getFamilyBandForFloor(15).family).toBe('werebeasts');
+    expect(getFamilyBandForFloor(15).family).toBe('ratkin');
     expect(getFamilyBandForFloor(25).family).toBe('reptiles');
     expect(getFamilyBandForFloor(35).family).toBe('fungoloids');
     expect(getFamilyBandForFloor(45).family).toBe('trolls_hags');
