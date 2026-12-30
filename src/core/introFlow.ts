@@ -72,7 +72,7 @@ function makeStarterItemInstance(
   return instance;
 }
 
-function createHeroFromVillager(
+export function createHeroFromVillager(
   tpl: IntroVillagerTemplate,
   choice: IntroMusterChoice | undefined,
 ): Hero {

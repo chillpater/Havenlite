@@ -227,18 +227,18 @@ export class CombatHud {
                     <div class="ap-meter-safe-zone"></div>
                     <div class="ap-meter-burst-zone"></div>
                     <div class="ap-meter-spent ${inBurst ? 'is-burst' : ''}" style="width:${spentPct}%"></div>
-                    ${
-                      previewWidthPct > 0
-                        ? `<div class="ap-meter-preview ${previewEntersBurst ? 'is-burst' : ''}" style="left:${spentPct}%;width:${previewWidthPct}%"></div>`
-                        : ''
-                    }
+                    <div
+                      class="ap-meter-preview ${previewEntersBurst ? 'is-burst' : ''}"
+                      data-ap-preview="1"
+                      style="left:${spentPct}%;width:${previewWidthPct}%"
+                    ></div>
                     <div class="ap-meter-burst-line"></div>
                   </div>
                   <div class="ap-meter-labels">
-                    <span class="${inBurst || previewEntersBurst ? 'burst-text' : ''}">
+                    <span class="${inBurst || previewEntersBurst ? 'burst-text' : ''}" data-ap-label="1">
                       AP ${apLeft}/${MAX_AP_PER_TURN}${previewCost > 0 ? ` (-${previewCost})` : ''}
                     </span>
-                    <span class="ap-burst-tag ${inBurst || previewEntersBurst ? 'is-hot' : ''}">
+                    <span class="ap-burst-tag ${inBurst || previewEntersBurst ? 'is-hot' : ''}" data-ap-burst-tag="1">
                       50 BURST
                     </span>
                   </div>
@@ -336,6 +336,45 @@ export class CombatHud {
         if (this.lastVm) this.render(this.lastVm);
       });
     });
+  }
+
+  /**
+   * Updates the segmented 100-AP bar hover preview in-place WITHOUT rebuilding innerHTML,
+   * so hovering/tapping action buttons never destroys buttons mid-click.
+   */
+  updateApPreview(apCost: number | null): void {
+    const unit = this.lastVm?.activeUnit;
+    if (!unit) return;
+    const apSpent = unit.apSpentThisTurn;
+    const apLeft = unit.apRemaining;
+    const previewCost = Math.max(0, apCost ?? 0);
+    const inBurst = apSpent > BURST_AP_THRESHOLD;
+    const previewEntersBurst = previewCost > 0 && apSpent + previewCost > BURST_AP_THRESHOLD;
+
+    const spentPct = Math.max(0, Math.min(100, (apSpent / MAX_AP_PER_TURN) * 100));
+    const previewEndPct = Math.max(
+      spentPct,
+      Math.min(100, ((apSpent + previewCost) / MAX_AP_PER_TURN) * 100),
+    );
+    const previewWidthPct = Math.max(0, previewEndPct - spentPct);
+
+    const previewEl = this.root.querySelector<HTMLElement>('[data-ap-preview]');
+    if (previewEl) {
+      previewEl.style.left = `${spentPct}%`;
+      previewEl.style.width = `${previewWidthPct}%`;
+      previewEl.classList.toggle('is-burst', previewEntersBurst);
+    }
+
+    const labelEl = this.root.querySelector<HTMLElement>('[data-ap-label]');
+    if (labelEl) {
+      labelEl.textContent = `AP ${apLeft}/${MAX_AP_PER_TURN}${previewCost > 0 ? ` (-${previewCost})` : ''}`;
+      labelEl.classList.toggle('burst-text', inBurst || previewEntersBurst);
+    }
+
+    const burstTagEl = this.root.querySelector<HTMLElement>('[data-ap-burst-tag]');
+    if (burstTagEl) {
+      burstTagEl.classList.toggle('is-hot', inBurst || previewEntersBurst);
+    }
   }
 
   destroy(): void {

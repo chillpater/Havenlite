@@ -225,4 +225,22 @@ describe('Combat UI Action Dock, Boss Timeline & Elemental Affinity', () => {
     expect(spec?.range).toBe(polearmNode?.activeSkill?.range);
     expect(spec?.cooldown).toBe(polearmNode?.activeSkill?.cooldown);
   });
+
+  it('shows exact equipped weapon name in town siege and omits ranged attack for melee villagers', () => {
+    const hero = makeHero();
+    hero.equipment.weapon = {
+      instanceId: 'w-hatchet',
+      templateId: 'hatchet',
+      name: 'Hatchet',
+      slot: 'weapon',
+      rarity: 'common',
+      source: 'starter',
+      itemTreeId: 'heavy',
+    };
+    const { buttons, attackSpecs } = buildHeroCombatActions(makeUnit(), hero, null, null, true);
+    const weaponBtns = buttons.filter((b) => b.tab === 'weapon');
+    expect(weaponBtns).toHaveLength(1);
+    expect(weaponBtns[0]?.label).toBe('Hatchet');
+    expect(attackSpecs.get('basic_weapon')?.range).toBe(1);
+  });
 });

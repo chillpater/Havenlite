@@ -34,7 +34,11 @@ import {
   spawnCorpseFromUnit,
 } from './core/footprints';
 import { findPath, getReachableTiles, manhattanDistance, posKey } from './core/grid';
-import { buildInitialVillageFromIntro, type IntroMusterChoice } from './core/introFlow';
+import {
+  buildInitialVillageFromIntro,
+  createHeroFromVillager,
+  type IntroMusterChoice,
+} from './core/introFlow';
 import { equipItemInVillage, unequipItemInVillage } from './core/inventory';
 import { hasLineOfSight } from './core/los';
 import { applyDelveMiasmaRelief } from './core/miasmaClock';
@@ -578,6 +582,8 @@ function bootstrap(): void {
       onSelectTab: (tab) => {
         activeTab = tab;
         moveSelected = false;
+        const firstEnabled = lastButtons.find((b) => b.tab === tab && !b.disabled);
+        selectedActionId = tab === 'weapon' || tab === 'magic' ? (firstEnabled?.id ?? null) : null;
         input.clearPendingConfirm();
         refreshUi();
       },
@@ -680,7 +686,7 @@ function bootstrap(): void {
       },
       onHoverAction: (apCost) => {
         hoveredApCost = apCost;
-        renderHudOnly();
+        hud.updateApPreview(hoveredApCost);
         renderTimeline();
       },
       onConfirmPending: () => input.confirmPending(),
@@ -1240,8 +1246,10 @@ function bootstrap(): void {
         if (isFloorClearedOfHostiles(expedition.combat.units, thirdPartyMeta)) {
           openFloorTransitionModal();
         }
-      } catch {
+      } catch (err) {
         audio.playSfx('miss');
+        pushLog(err instanceof Error ? err.message : 'Cannot attack that target.');
+        renderHudOnly();
       }
     }
 
@@ -1298,7 +1306,7 @@ function bootstrap(): void {
           overlays.previewPath = [];
           hoveredApCost = null;
         }
-        renderHudOnly();
+        hud.updateApPreview(hoveredApCost);
         renderTimeline();
       },
       onPendingConfirmChange: (tile) => {
@@ -1409,6 +1417,13 @@ function bootstrap(): void {
     const map = createOakhavenIntroMap();
     const preset = DIFFICULTY_PRESETS[config.difficulty];
     const activeIds = new Set(choices.map((c) => c.villagerId));
+    const choiceById = new Map(choices.map((c) => [c.villagerId, c]));
+    const introHeroesByVillagerId = new Map(
+      INTRO_VILLAGERS.filter((v) => activeIds.has(v.id)).map((v) => [
+        v.id,
+        createHeroFromVillager(v, choiceById.get(v.id)),
+      ]),
+    );
 
     let units: CombatUnit[] = [];
     INTRO_VILLAGERS.forEach((v, idx) => {
@@ -1536,15 +1551,47 @@ function bootstrap(): void {
       onSelectTab: (tab) => {
         activeTab = tab;
         moveSelected = false;
+        const firstEnabled = lastButtons.find((b) => b.tab === tab && !b.disabled);
+        selectedActionId = tab === 'weapon' || tab === 'magic' ? (firstEnabled?.id ?? null) : null;
         input.clearPendingConfirm();
         refreshUi();
       },
       onSelectAction: (id) => {
         const active = getActiveUnit();
         if (!active || active.faction !== 'player') return;
+        const hero = active.sourceHeroId
+          ? (introHeroesByVillagerId.get(active.sourceHeroId) ?? null)
+          : null;
 
         if (currentContextual && id === currentContextual.id && currentContextual.targetUnitId) {
           executeSendSafe(currentContextual.targetUnitId);
+          return;
+        }
+
+        if (id === 'use_consumable' && hero?.equipment.consumable) {
+          const cons = hero.equipment.consumable;
+          const cost = 20;
+          if (active.apRemaining < cost) return;
+          const heal = Math.max(8, Math.round(active.maxHp * 0.4));
+          units = units.map((u) =>
+            u.id === active.id
+              ? {
+                  ...u,
+                  hp: Math.min(u.maxHp, u.hp + heal),
+                  apRemaining: u.apRemaining - cost,
+                  apSpentThisTurn: u.apSpentThisTurn + cost,
+                }
+              : u,
+          );
+          if (typeof cons.charges === 'number') {
+            cons.charges = Math.max(0, cons.charges - 1);
+          }
+          audio.playSfx('spell');
+          vfx.spawnFloatingText(active.pos, `+${heal} HP`, '#6fe3a8', performance.now());
+          pushLog(`${active.name} used ${cons.name} (+${heal} HP).`);
+          moveSelected = true;
+          selectedActionId = null;
+          refreshUi();
           return;
         }
 
@@ -1581,7 +1628,7 @@ function bootstrap(): void {
       },
       onHoverAction: (apCost) => {
         hoveredApCost = apCost;
-        renderHudOnly();
+        hud.updateApPreview(hoveredApCost);
         renderTimeline();
       },
       onConfirmPending: () => input.confirmPending(),
@@ -1728,9 +1775,12 @@ function bootstrap(): void {
       overlays.attackRangeTiles = [];
 
       if (active) {
+        const hero = active.sourceHeroId
+          ? (introHeroesByVillagerId.get(active.sourceHeroId) ?? null)
+          : null;
         const built = buildHeroCombatActions(
           active,
-          null,
+          hero,
           null,
           moveSelected ? null : selectedActionId,
           true,
@@ -2044,8 +2094,10 @@ function bootstrap(): void {
         if (!checkBattleEnd()) {
           refreshUi();
         }
-      } catch {
+      } catch (err) {
         audio.playSfx('miss');
+        pushLog(err instanceof Error ? err.message : 'Cannot attack that target.');
+        renderHudOnly();
       }
     }
 
@@ -2089,7 +2141,7 @@ function bootstrap(): void {
           overlays.previewPath = [];
           hoveredApCost = null;
         }
-        renderHudOnly();
+        hud.updateApPreview(hoveredApCost);
         renderTimeline();
       },
       onPendingConfirmChange: (tile) => {

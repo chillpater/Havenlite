@@ -143,24 +143,24 @@ export function buildHeroCombatActions(
   };
 
   // --- 1. WEAPON TAB ---
-  if (hero && village && !isIntroBattle) {
+  if (hero) {
     const weapon = hero.equipment.weapon;
     const weaponTree = weapon?.itemTreeId;
 
-    // Baseline weapon attack always available
+    // Baseline weapon attack reflects the hero's exact equipped weapon (no fake ranged for melee units)
     const baseWeaponSpec: SkillAttackSpec = {
       ...DEFAULT_MELEE_SPEC,
       id: 'basic_weapon',
       range: getWeaponBaseRange(weaponTree),
       apCost: weaponTree === 'bow' || weaponTree === 'blunderbuss' ? 30 : 25,
-      baseDamage: weaponTree === 'heavy' ? 11 : 9,
+      baseDamage: weaponTree === 'heavy' ? 11 : weapon ? 9 : 6,
       baseAccuracy: weaponTree === 'blunderbuss' ? 80 : 88,
     };
     attackSpecs.set(baseWeaponSpec.id, baseWeaponSpec);
     buttons.push(
       assignHotkey({
         id: baseWeaponSpec.id,
-        label: weapon ? weapon.name : 'Basic Strike',
+        label: weapon ? weapon.name : 'Unarmed Strike',
         apCost: baseWeaponSpec.apCost,
         tab: 'weapon',
         active: selectedActionId === baseWeaponSpec.id,
@@ -168,46 +168,48 @@ export function buildHeroCombatActions(
       }),
     );
 
-    // Unlocked active weapon skills from Hub 1 (weapon-bound)
-    const activeSkills = getAvailableActiveSkillsForHero(hero);
-    for (const unlocked of activeSkills) {
-      const { node, rank, scalingMultiplier } = unlocked;
-      const tree = SKILL_TREES[node.treeId];
-      if (!tree || tree.category !== 'item') continue;
-      if (node.treeId === 'potions') continue; // Potions go under Items tab
-      const spec = buildSkillSpecFromNode(node, rank, scalingMultiplier, false, weaponTree);
-      const cd = unit.cooldowns[spec.id] ?? 0;
-      attackSpecs.set(spec.id, spec);
-      buttons.push(
-        assignHotkey({
+    if (village && !isIntroBattle) {
+      // Unlocked active weapon skills from Hub 1 (weapon-bound)
+      const activeSkills = getAvailableActiveSkillsForHero(hero);
+      for (const unlocked of activeSkills) {
+        const { node, rank, scalingMultiplier } = unlocked;
+        const tree = SKILL_TREES[node.treeId];
+        if (!tree || tree.category !== 'item') continue;
+        if (node.treeId === 'potions') continue; // Potions go under Items tab
+        const spec = buildSkillSpecFromNode(node, rank, scalingMultiplier, false, weaponTree);
+        const cd = unit.cooldowns[spec.id] ?? 0;
+        attackSpecs.set(spec.id, spec);
+        buttons.push(
+          assignHotkey({
+            id: spec.id,
+            label: node.name,
+            apCost: spec.apCost,
+            tab: 'weapon',
+            active: selectedActionId === spec.id,
+            cooldownRemaining: cd,
+            disabled: !isPlayer || unit.apRemaining < spec.apCost || cd > 0,
+          }),
+        );
+      }
+
+      // --- 2. MAGIC TAB (Unlocked learned spells from Hub 2) ---
+      for (const unlocked of activeSkills) {
+        const { node, rank, scalingMultiplier } = unlocked;
+        const tree = SKILL_TREES[node.treeId];
+        if (!tree || tree.category !== 'magic') continue;
+        const spec = buildSkillSpecFromNode(node, rank, scalingMultiplier, true);
+        const cd = unit.cooldowns[spec.id] ?? 0;
+        attackSpecs.set(spec.id, spec);
+        buttons.push({
           id: spec.id,
           label: node.name,
           apCost: spec.apCost,
-          tab: 'weapon',
+          tab: 'magic',
           active: selectedActionId === spec.id,
           cooldownRemaining: cd,
           disabled: !isPlayer || unit.apRemaining < spec.apCost || cd > 0,
-        }),
-      );
-    }
-
-    // --- 2. MAGIC TAB (Unlocked learned spells from Hub 2) ---
-    for (const unlocked of activeSkills) {
-      const { node, rank, scalingMultiplier } = unlocked;
-      const tree = SKILL_TREES[node.treeId];
-      if (!tree || tree.category !== 'magic') continue;
-      const spec = buildSkillSpecFromNode(node, rank, scalingMultiplier, true);
-      const cd = unit.cooldowns[spec.id] ?? 0;
-      attackSpecs.set(spec.id, spec);
-      buttons.push({
-        id: spec.id,
-        label: node.name,
-        apCost: spec.apCost,
-        tab: 'magic',
-        active: selectedActionId === spec.id,
-        cooldownRemaining: cd,
-        disabled: !isPlayer || unit.apRemaining < spec.apCost || cd > 0,
-      });
+        });
+      }
     }
 
     // --- 3. ITEMS (ITEM USE) TAB: Potions, Magic Scrolls, Waystone Escape ---
@@ -244,7 +246,7 @@ export function buildHeroCombatActions(
 
     // Waystone Escape lives in the Items (Item Use) tab
     const waystone = hero.equipment.trinket?.waystone;
-    if (waystone) {
+    if (waystone && !isIntroBattle) {
       const cost = waystone.escapeApCost;
       buttons.push({
         id: 'waystone_escape',
@@ -256,9 +258,8 @@ export function buildHeroCombatActions(
       });
     }
   } else {
-    // Intro Battle / baseline unit fallback (Strike + Ranged in Weapon tab)
+    // Fallback only if no hero record is attached
     attackSpecs.set(DEFAULT_MELEE_SPEC.id, DEFAULT_MELEE_SPEC);
-    attackSpecs.set(DEFAULT_RANGED_SPEC.id, DEFAULT_RANGED_SPEC);
     buttons.push(
       assignHotkey({
         id: DEFAULT_MELEE_SPEC.id,
@@ -267,14 +268,6 @@ export function buildHeroCombatActions(
         tab: 'weapon',
         active: selectedActionId === DEFAULT_MELEE_SPEC.id,
         disabled: !isPlayer || unit.apRemaining < DEFAULT_MELEE_SPEC.apCost,
-      }),
-      assignHotkey({
-        id: DEFAULT_RANGED_SPEC.id,
-        label: 'Ranged',
-        apCost: DEFAULT_RANGED_SPEC.apCost,
-        tab: 'weapon',
-        active: selectedActionId === DEFAULT_RANGED_SPEC.id,
-        disabled: !isPlayer || unit.apRemaining < DEFAULT_RANGED_SPEC.apCost,
       }),
     );
   }
