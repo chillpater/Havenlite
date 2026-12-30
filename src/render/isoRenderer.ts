@@ -1,3 +1,4 @@
+import { getUnitOccupiedTiles } from '../core/footprints';
 import type { CombatUnit, DungeonObject, GridPos, MapState, Tile } from '../core/types';
 import { AssetStore, configurePixelCanvas, drawPixelUnitSprite, type SpriteKey } from './assets';
 import type { TacticalOverlayState } from './overlays';
@@ -336,6 +337,32 @@ export function renderIsoScene(params: IsoRenderParams): void {
   // Pass 2: Tactical overlays (reachable AP/Burst diamonds, path, hover, LOS, Overwatch)
   drawTacticalOverlays(ctx, map, camera, viewportWidth, viewportHeight, params.overlays, nowMs);
 
+  // Pass 2b: Walkable corpse markers & multi-tile footprint ground rings
+  for (const corpse of map.corpses ?? []) {
+    const cTile = map.tiles[corpse.pos.y]?.[corpse.pos.x];
+    if (!cTile || cTile.fog === 'unseen') continue;
+    const pt = worldToScreen(corpse.pos.x, corpse.pos.y, camera, viewportWidth, viewportHeight);
+    drawIsoDiamond(ctx, pt.x, pt.y, camera.zoom * 0.45, 'rgba(127, 29, 29, 0.55)', '#991b1b');
+  }
+
+  for (const unit of units) {
+    if (unit.hp <= 0 && !unit.downed) continue;
+    const occupied = getUnitOccupiedTiles(unit);
+    if (occupied.length <= 1 && unit.footprint !== 'amorphous') continue;
+    const ring = getFactionRingStyle(unit, params.aggroedThirdPartyIds);
+    for (const occ of occupied) {
+      const t = map.tiles[occ.y]?.[occ.x];
+      if (
+        !t ||
+        ((unit.faction === 'enemy' || unit.faction === 'unaligned') && t.fog !== 'visible')
+      ) {
+        continue;
+      }
+      const pt = worldToScreen(occ.x, occ.y, camera, viewportWidth, viewportHeight);
+      drawIsoDiamond(ctx, pt.x, pt.y, camera.zoom * 0.86, ring.fill, ring.stroke);
+    }
+  }
+
   // Pass 3: Depth-sorted elevated geometry, objects, and units via painter's order (x + y)
   const unitsByTile = new Map<string, CombatUnit[]>();
   for (const unit of units) {
@@ -405,19 +432,50 @@ export function renderIsoScene(params: IsoRenderParams): void {
 
           const bob = isActive ? Math.sin(nowMs / 240) * 2 * camera.zoom : 0;
           const flash = params.vfx?.isUnitFlashing(unit.id, nowMs) ?? false;
+          const spriteScale =
+            unit.footprint === '4x4_circle'
+              ? 3.4
+              : unit.footprint === '3x3'
+                ? 2.9
+                : unit.footprint === '2x2'
+                  ? 2.5
+                  : 2.1;
           drawPixelUnitSprite(
             ctx,
             assets,
             resolveUnitSpriteKey(unit),
             pt.x,
             pt.y,
-            camera.zoom * 2.1,
+            camera.zoom * spriteScale,
             {
               downed: unit.downed,
               bobOffsetPx: bob,
               flashWhite: flash,
             },
           );
+
+          // Amorphous Ooze renders per-square individual HP bars on every occupied cell
+          if (unit.footprint === 'amorphous' && unit.oozeCells && unit.oozeCells.length > 0) {
+            for (const cell of unit.oozeCells) {
+              const cpt = worldToScreen(
+                cell.pos.x,
+                cell.pos.y,
+                camera,
+                viewportWidth,
+                viewportHeight,
+              );
+              const cw = Math.round(22 * camera.zoom);
+              const ch = Math.max(3, Math.round(4 * camera.zoom));
+              const cx = Math.round(cpt.x - cw / 2);
+              const cy = Math.round(cpt.y - 26 * camera.zoom);
+              const ratio = Math.max(0, Math.min(1, cell.hp / Math.max(1, cell.maxHp)));
+              ctx.fillStyle = '#0b1018';
+              ctx.fillRect(cx - 1, cy - 1, cw + 2, ch + 2);
+              ctx.fillStyle = ring.hpColor;
+              ctx.fillRect(cx, cy, Math.round(cw * ratio), ch);
+            }
+            continue;
+          }
 
           // Compact pixel HP bar above unit
           const barW = Math.round(28 * camera.zoom);

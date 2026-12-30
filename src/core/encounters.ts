@@ -2,9 +2,9 @@ import {
   ALL_SUMMONABLE_MONSTERS,
   getFamilyBandForFloor,
   MONSTER_FAMILIES,
-  THIRD_PARTY_MONSTERS,
   type MonsterTemplate,
 } from '../data/enemies';
+import { pickDepthWeightedThirdParty } from '../data/thirdPartyMonsters';
 import { DIFFICULTY_PRESETS, getStoryTargetFloor } from './difficulty';
 import { manhattanDistance } from './grid';
 import type { SeededRng } from './rng';
@@ -67,13 +67,17 @@ function scaleTemplateToUnit(
   const preset = DIFFICULTY_PRESETS[difficulty];
   const endlessScale = floor > 100 ? 1 + (floor - 100) * 0.04 : 1;
   const maxHp = Math.max(8, Math.round(tpl.baseHp * preset.enemyHpMultiplier * endlessScale));
+  const scaledDmg = Math.max(2, Math.round(tpl.baseDamage * endlessScale));
 
   const unit: CombatUnit = {
     id,
+    templateId: tpl.id,
     name: tpl.name,
     faction,
     role: tpl.role,
     pos: { ...pos },
+    footprint: tpl.footprint ?? '1x1',
+    attackDamage: scaledDmg,
     hp: maxHp,
     maxHp,
     ct,
@@ -84,6 +88,18 @@ function scaleTemplateToUnit(
     reaction: null,
     downed: false,
   };
+
+  if (tpl.uniqueRole) unit.uniqueRole = tpl.uniqueRole;
+  if (tpl.mustTouchWall) unit.mustTouchWall = true;
+  if (tpl.canBurst) unit.canBurst = true;
+  if (tpl.slimeSubspecies) unit.slimeSubspecies = tpl.slimeSubspecies;
+  if (tpl.elementalSchool) unit.elementalAffinity = tpl.elementalSchool;
+  if (tpl.undeadKind) unit.undeadKind = tpl.undeadKind;
+
+  // Amorphous Ooze initializes its own per-square HP bar
+  if (tpl.footprint === 'amorphous') {
+    unit.oozeCells = [{ pos: { ...pos }, hp: maxHp, maxHp }];
+  }
 
   if (tpl.family !== 'slime' && tpl.family !== 'undead' && tpl.family !== 'elemental') {
     unit.family = tpl.family as MonsterFamilyId;
@@ -199,18 +215,19 @@ export function spawnFloorEncounter(
       );
     }
 
-    // 35% chance to spawn a 3rd-party unaligned monster (Slime, Undead, or Elemental)
+    // 35% chance to spawn a depth-weighted 3rd-party unaligned monster (Elemental, Slime/Ooze/Cube, or Undead variant)
     if (rng.chance(0.35)) {
       const p = nextPos();
       if (p) {
-        const kind = rng.pick(['slime', 'undead', 'elemental'] as const);
-        const tpl = THIRD_PARTY_MONSTERS[kind];
-        const unitId = `third-f${floor}-${kind}`;
-        units.push(scaleTemplateToUnit(tpl, unitId, p, floor, difficulty, 32, 'unaligned'));
+        const picked = pickDepthWeightedThirdParty(floor, pool, rng);
+        const unitId = `third-f${floor}-${picked.kind}`;
+        units.push(
+          scaleTemplateToUnit(picked.template, unitId, p, floor, difficulty, 32, 'unaligned'),
+        );
         thirdPartyMeta.push({
           unitId,
-          kind,
-          hostile: kind === 'undead', // Undead are always hostile to everything
+          kind: picked.kind,
+          hostile: picked.kind === 'undead', // Undead are always hostile to everything
           controlledByEnemy: false,
         });
       }

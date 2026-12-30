@@ -159,30 +159,37 @@
   - **Dungeon Loot is King:** Rare and top-tier gear is found in **dungeon chests** and dropped by **bosses**.
   - **Smithy Crafting:** Upgrading the Smithy allows crafting stronger baseline gear using rare materials, **but crafted gear never surpasses top dungeon-found gear**.
 - **10 Depth-Banded Monster Families (Rotating Every 10 Floors):**
-  - Each band features **3–4 core unit types** (Minion/Skirmisher, Ranged/Caster, Brute, Intelligent Leader), **1–2 Bosses**, **±30% elemental weaknesses/resistances** across the 6 magic schools, and **1 signature family trait**:
-    1. **F1–10 · Goblinoids** (goblins, orcs, hobgoblins) — abduction/flanking & pack tactics.
-    2. **F11–20 · Werebeasts** (wererats, werewolves, werebears) — blood frenzy & bleed scaling.
-    3. **F21–30 · Reptiles** (giant lizards, lizardfolk, snakefolk) — poison resistance & Fog ambush; weak to Frost.
-    4. **F31–40 · Fungoloids** (mushroom folk, cordyceps-controlled hosts) — death spore clouds/miasma; weak to Fire.
-    5. **F41–50 · Trolls & Hags** (trolls, hags) — Troll HP regeneration halted by Fire; Hag hexes.
-    6. **F51–60 · Spiders** (giant spiders, spiderfolk) — web/snare tiles & poison.
-    7. **F61–70 · Dragon Spawn** (kobolds, half-dragons, drakes) — elemental breath & armored scales.
-    8. **F71–80 · Fiends** (demons/devils) — Fire/Dark resist, weak to Light/Frost; burn & corruption.
-    9. **F81–90 · Aberrations / Eldritch** — CT/timeline warp & sanity/status disruption.
-    10. **F91–100 · Approaching the Core** — mixed elite squads from all families.
+  - **Roles & Progressive Ability Curve:** Core **5-role set** (`Minion`, `Ranged`, `Brute`, `Caster`, `Leader` + `Boss`) **plus 2–3 unique family-specific roles per family**, **±30% elemental weaknesses/resistances**, and **1 signature family trait**. Ability complexity scales with depth: **Goblinoids (F1–10)** have 1 signature role ability + family trait; mid families progressively grant extra abilities to intelligent members; **Fiends / Aberrations / Core (F71–100)** wield full multi-skill tactical kits (3–4 abilities) on most members. **No random Elites** — power spikes remain strictly tied to Intelligent Leaders and Milestone Bosses.
+  - **Intelligence-Driven Burst (`>50 AP` / `+35 CT`):** Low-intelligence monsters/minions stay `≤50 AP` per turn; Intelligent Leaders, Fiends, and Aberrations deliberately **Burst** (`+35 CT`) to chain skills or secure kills.
+  - **Multi-Tile Footprints (`1×1`, `2×2`, `3×3`, `4×4` Circle):** Pure choke-point physics — `2×2+` monsters cannot enter 1-tile corridors (allowing kiting/funneling while minions/ranged flush heroes out), and boss chambers generate wide enough for `3×3` and `4×4` circular bosses. Standard multi-tile monsters share one HP pool, are targetable on any occupied tile (range/LOS measured to nearest occupied tile), and take damage once per AoE.
+    1. **F1–10 · Goblinoids** (Snatcher, Sapper, Slinger, Orc Bruiser, Hobgoblin Captain) — abduction/flanking & pack tactics.
+    2. **F11–20 · Werebeasts** (Wererat Skulker, Bloodtracker, Packrunner, Werewolf Hunter, Werebear `2×2`, Moonhowl Alpha) — blood frenzy & bleed scaling.
+    3. **F21–30 · Reptiles** (Giant Lizard, Ambush Stalker, Venom Spitter, Lizardfolk Spearman, Serpent Hierophant) — poison resistance & Fog ambush; weak to Frost.
+    4. **F31–40 · Fungoloids** (Mushroom Sporeling, Spore-Bomber, Cordyceps Carrier, Myconid Sporecaster, Fungal Sovereign) — death spore clouds/miasma; weak to Fire.
+    5. **F41–50 · Trolls & Hags** (Cave Troll `2×2`, Bile-Troll `2×2`, Miasma Hag, Hex-Weaver, Coven Matron) — Troll HP regeneration halted by Fire; Hag hexes.
+    6. **F51–60 · Spiders** (Giant Spider, Webspinner, Broodmother `2×2`, Arachne Matriarch) — web/snare tiles & poison.
+    7. **F61–70 · Dragon Spawn** (Kobold Trapper, Flame-Wing Drake `2×2`, Cinder Drake `2×2`, Half-Dragon Knight) — elemental breath & armored scales.
+    8. **F71–80 · Fiends** (Miasma Imp, Hellhound, Soul-Reaver, Pit-Binder, Abyssal Brute `2×2`, Pit Commander) — Fire/Dark resist, weak to Light/Frost; full skill kits.
+    9. **F81–90 · Aberrations / Eldritch** (Void Eye, Chrono-Warper, Mind-Flayer, Star Herald) — CT/timeline warp & sanity/status disruption; full skill kits.
+    10. **F91–100 · Approaching the Core** (Prism Sentinel `2×2`, Core Conduit, Core Arcanist, Core Harbinger) — mixed elite squads from all families.
   - **Endless Mode (>Floor 100):** **Full Chaos Mix** blending leaders & minions from all 10 families with escalating stats.
-- **3rd-Party / Unaligned Monsters (Can Appear on Any Floor · 3-Way Combat):**
-  - **Slimes:** Unaligned; **ignore Fungoloids**; become hostile to *anything* that gets too close.
-  - **Undead:** Unaligned unless controlled by an enemy shaman/necromancer; **hostile to everything** (heroes and dungeon monsters alike); weak to Light.
-  - **Elementals:** Unaligned unless controlled by a summoner; **become hostile when magic is cast**.
+- **3rd-Party / Unaligned Monsters (Any Floor · Depth-Weighted Rarity · 3-Way Combat):**
+  - **Depth-Weighted Rarity:** Any type and size of 3rd-party monster can appear on **any** dungeon floor, but stronger/larger varieties become **increasingly rare on earlier floors** (the largest varieties like Greater Elementals or `3×3` Cubes are extremely rare early and may not appear for many delves).
+  - **Walkable Corpse Markers:** Slain living monsters leave a non-blocking corpse on their tile storing a nutrition pool equal to their **original `maxHp`** (consumed by Oozes or raised by Necromancers).
+  - **Elementals:** **Earth, Air, Fire, Frost** × **Lesser (`1×1`), Normal (`1×1`/`2×2`), Greater (`2×2`/`3×3`)** tiers; unaligned unless summoner-controlled; turn hostile when magic is cast.
+  - **Slime Family (3 Sub-Species; ignore Fungoloids, aggro on proximity):**
+    1. **Slime:** Normal **splitting** variety & **elemental non-splitting** variety across **all 6 elemental schools** (`Frost`, `Fire`, `Earth`, `Air`, `Light`, `Dark`) in `1×1` and `2×2` sizes.
+    2. **Ooze (Amorphous, Uncapped Growth, Per-Square HP):** Non-uniform contiguous shape where **each occupied square has its own HP bar** (destroying a square shrinks the Ooze; it dies when its last square falls). When larger than `1×1`, it moves by occupying an adjacent tile while giving up an edge tile. Feeding on a corpse absorbs HP at a rate equal to **the Ooze's attack damage** (up to the corpse's original `maxHp`), **first healing existing damage** across current squares before spilling overflow into a **new HP bar in a newly grown adjacent square** (uncapped).
+    3. **Gelatinous Cube (`2×2` & `3×3`):** **Must always stay touching a wall** (wall-slide movement); signature attack deals acid damage + brief snare/stun (Engulf).
+  - **Undead:** **Skeleton (fast)** and **Zombie (strong)** **template variants of other dungeon monsters** (e.g. Skeleton Goblin Slinger, Zombie Cave Troll); unaligned unless necromancer-controlled; hostile to everything; weak to Light.
   - **3-Way Rules:** Unaligned monsters fight whoever triggers them (including dungeon enemies!). Peaceful/untriggered Slimes & Elementals do **not** block floor-clear; hostile threats do.
 - **Intelligent Leaders & Mixed Boss Archetypes (Every 5–7 Floors):**
   - **Leader Mechanics:** Rally/Focus-Fire orders, Morale Break on Leader death, 100-AP Timeline Manipulation (haste minions / delay heroes), and Summoning/Reinforcements on cooldown.
-  - **Boss Variety:** Most milestone bosses are supercharged Leaders commanding mixed pods, alongside signature encounters:
-    - **Troll Queen (F41–50):** Multi-phase bloated spawner that **bursts if she takes too much non-magical damage**, transforming the fight.
-    - **Dragon Spawn Boss (F61–70):** Massive **solo monster** titan.
-    - **Eldritch Boss (F81–90):** **Ritual timer** — racing to stop a near-impossible mega-boss summon.
-    - **Floor 100 Final Boss (Normal/Hard): The Dungeon Core** — an intelligent crystal that spawns a **random monster from any family every round**, with all summons (even normally unaligned types) aligned against the heroes.
+  - **Boss Variety:** Most milestone bosses are supercharged Leaders commanding mixed pods, alongside signature multi-tile encounters:
+    - **Troll Queen (F41–50, `3×3`):** Multi-phase bloated spawner that **bursts if she takes too much non-magical damage**, transforming the fight.
+    - **Dragon Spawn Boss (F61–70, `4×4` Circle):** Massive **solo monster** titan.
+    - **Eldritch Boss (F81–90, `3×3`):** **Ritual timer** — racing to stop a near-impossible mega-boss summon.
+    - **Floor 100 Final Boss (Normal/Hard, `4×4` Circle): The Dungeon Core** — an intelligent crystal that spawns a **random monster from any family every round**, with all summons (even normally unaligned types) aligned against the heroes.
 
 ---
 

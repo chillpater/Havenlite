@@ -210,6 +210,32 @@ export interface ReactionStance {
   remainingTriggers: number;
 }
 
+export type FootprintShape = '1x1' | '2x2' | '3x3' | '4x4_circle' | 'amorphous';
+
+export type SlimeSubspecies = 'splitting' | 'elemental' | 'ooze' | 'cube';
+
+export type ElementalTier = 'lesser' | 'normal' | 'greater';
+
+export type UndeadTemplateKind = 'skeleton' | 'zombie';
+
+export interface OozeCell {
+  pos: GridPos;
+  hp: number;
+  maxHp: number;
+}
+
+export interface CorpseMarker {
+  id: string;
+  sourceUnitName: string;
+  sourceTemplateId?: string;
+  pos: GridPos;
+  /** Original maxHp of the slain monster (max total nutrition an Ooze can absorb). */
+  originalMaxHp: number;
+  /** Remaining unconsumed HP pool in this corpse. */
+  remainingHp: number;
+  family?: MonsterFamilyId;
+}
+
 export interface GridPos {
   x: number;
   y: number;
@@ -219,11 +245,27 @@ export interface CombatUnit {
   id: string;
   sourceHeroId?: string;
   ownerUnitId?: string; // Present for Elf Animal Summons
+  templateId?: string;
   name: string;
   faction: UnitFaction;
   role?: EnemyRole;
+  /** Family-specific tactical archetype tag (e.g. 'sapper', 'webspinner', 'soul_reaver'). */
+  uniqueRole?: string;
   family?: MonsterFamilyId;
   pos: GridPos;
+  /** Grid footprint shape (default '1x1'). */
+  footprint?: FootprintShape;
+  /** Present on Amorphous Oozes: each occupied tile has its own HP bar. */
+  oozeCells?: OozeCell[];
+  /** Base attack damage (also governs Ooze corpse-absorption rate per action). */
+  attackDamage?: number;
+  /** True for Gelatinous Cubes (2x2 / 3x3) that must always touch at least one wall tile. */
+  mustTouchWall?: boolean;
+  /** True for intelligent enemies (Leaders, Fiends, Aberrations, Bosses) allowed to Burst (>50 AP). */
+  canBurst?: boolean;
+  slimeSubspecies?: SlimeSubspecies;
+  elementalAffinity?: ElementType;
+  undeadKind?: UndeadTemplateKind;
   hp: number;
   maxHp: number;
   /** Current timeline counter (lower acts sooner). */
@@ -293,6 +335,8 @@ export interface MapState {
   height: number;
   tiles: Tile[][];
   objects: DungeonObject[];
+  /** Walkable corpse markers left by slain living monsters (for Ooze feeding & Necromancy). */
+  corpses?: CorpseMarker[];
 }
 
 // ---------------------------------------------------------------------------

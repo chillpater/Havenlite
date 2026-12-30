@@ -1,10 +1,33 @@
-import type { ElementType, EnemyRole, MonsterFamilyId, ThirdPartyMonsterKind } from '../core/types';
+import type {
+  ElementalTier,
+  ElementType,
+  EnemyRole,
+  FootprintShape,
+  MonsterFamilyId,
+  SlimeSubspecies,
+  ThirdPartyMonsterKind,
+  UndeadTemplateKind,
+} from '../core/types';
 
 export interface MonsterTemplate {
   id: string;
   name: string;
   family: MonsterFamilyId | ThirdPartyMonsterKind;
   role: EnemyRole;
+  /** Family-specific unique role (2–3 per family on top of the core 5 roles). */
+  uniqueRole?: string;
+  /** Grid footprint shape (default '1x1'). */
+  footprint?: FootprintShape;
+  /** Progressive ability kit (1 on Goblinoids -> 3–4 on Fiends/Aberrations/Core). */
+  abilities?: string[];
+  /** True for intelligent enemies allowed to Burst (>50 AP, +35 CT). */
+  canBurst?: boolean;
+  slimeSubspecies?: SlimeSubspecies;
+  elementalTier?: ElementalTier;
+  elementalSchool?: Exclude<ElementType, 'physical'>;
+  mustTouchWall?: boolean;
+  undeadKind?: UndeadTemplateKind;
+  rarityTier?: 1 | 2 | 3;
   baseHp: number;
   baseDamage: number;
   attackRange: number;
@@ -784,6 +807,289 @@ export const THIRD_PARTY_MONSTERS: Readonly<Record<ThirdPartyMonsterKind, Monste
     trait: 'Unaligned (unless controlled by summoner); turns hostile when magic is cast',
   },
 };
+
+// ---------------------------------------------------------------------------
+// Family-Unique Roles (2–3 per family), Multi-Tile Footprints & Progressive Kits
+// ---------------------------------------------------------------------------
+
+const EXTRA_UNIQUE_ROLE_UNITS: Readonly<Record<MonsterFamilyId, readonly MonsterTemplate[]>> = {
+  goblinoids: [
+    {
+      id: 'goblin_sapper',
+      name: 'Goblin Sapper',
+      family: 'goblinoids',
+      role: 'ranged',
+      uniqueRole: 'sapper',
+      footprint: '1x1',
+      baseHp: 14,
+      baseDamage: 9,
+      attackRange: 4,
+      attackApCost: 30,
+      xpReward: 18,
+      abilities: ['blackpowder_toss'],
+      trait: 'Volatile Keg — throws explosive bombs that shatter cover',
+    },
+  ],
+  werebeasts: [
+    {
+      id: 'werebeast_bloodtracker',
+      name: 'Bloodtracker Stalker',
+      family: 'werebeasts',
+      role: 'minion',
+      uniqueRole: 'bloodtracker',
+      footprint: '1x1',
+      baseHp: 26,
+      baseDamage: 12,
+      attackRange: 1,
+      attackApCost: 22,
+      xpReward: 34,
+      weaknesses: ['light', 'fire'],
+      abilities: ['scent_of_blood', 'hamstring_bite'],
+      trait: 'Bloodtracker — gains CT haste when a bleeding hero is on the map',
+    },
+  ],
+  reptiles: [
+    {
+      id: 'reptile_ambush_stalker',
+      name: 'Chameleon Stalker',
+      family: 'reptiles',
+      role: 'minion',
+      uniqueRole: 'ambush_stalker',
+      footprint: '1x1',
+      baseHp: 34,
+      baseDamage: 16,
+      attackRange: 1,
+      attackApCost: 22,
+      xpReward: 46,
+      weaknesses: ['frost'],
+      abilities: ['fog_ambush', 'tongue_lash'],
+      trait: 'Fog Ambush — high crit on first strike from Fog of War',
+    },
+  ],
+  fungoloids: [
+    {
+      id: 'fungoloid_spore_bomber',
+      name: 'Puffcap Spore-Bomber',
+      family: 'fungoloids',
+      role: 'minion',
+      uniqueRole: 'spore_bomber',
+      footprint: '1x1',
+      baseHp: 38,
+      baseDamage: 18,
+      attackRange: 2,
+      attackApCost: 26,
+      xpReward: 56,
+      weaknesses: ['fire'],
+      resistances: ['dark', 'earth'],
+      abilities: ['spore_detonation', 'miasma_cloud'],
+      trait: 'Spore-Bomber — explodes in a miasma spore cloud on death',
+    },
+  ],
+  trolls_hags: [
+    {
+      id: 'bile_troll',
+      name: 'Bile-Troll',
+      family: 'trolls_hags',
+      role: 'brute',
+      uniqueRole: 'bile_troll',
+      footprint: '2x2',
+      baseHp: 118,
+      baseDamage: 24,
+      attackRange: 3,
+      attackApCost: 30,
+      xpReward: 95,
+      weaknesses: ['fire'],
+      abilities: ['acid_vomit', 'troll_regen'],
+      trait: '2×2 Bile-Troll — regenerates unless hit by Fire; spits acid bile',
+    },
+    {
+      id: 'hag_hex_weaver',
+      name: 'Hex-Weaver',
+      family: 'trolls_hags',
+      role: 'caster',
+      uniqueRole: 'hex_weaver',
+      footprint: '1x1',
+      canBurst: true,
+      baseHp: 74,
+      baseDamage: 22,
+      attackRange: 5,
+      attackApCost: 24,
+      xpReward: 92,
+      weaknesses: ['light'],
+      resistances: ['dark'],
+      abilities: ['misfortune_hex', 'ap_drain', 'miasma_veil'],
+      trait: 'Hex-Weaver — curses hero accuracy and drains AP',
+    },
+  ],
+  spiders: [
+    {
+      id: 'spider_broodmother',
+      name: 'Broodmother',
+      family: 'spiders',
+      role: 'brute',
+      uniqueRole: 'broodmother',
+      footprint: '2x2',
+      canBurst: true,
+      baseHp: 132,
+      baseDamage: 26,
+      attackRange: 2,
+      attackApCost: 28,
+      xpReward: 120,
+      weaknesses: ['fire'],
+      abilities: ['hatch_spiderlings', 'web_barrage', 'venom_fang'],
+      trait: '2×2 Broodmother — spawns spiderlings and snares heroes in webs',
+    },
+  ],
+  dragon_spawn: [
+    {
+      id: 'flame_wing_drake',
+      name: 'Flame-Wing Drake',
+      family: 'dragon_spawn',
+      role: 'ranged',
+      uniqueRole: 'flame_wing',
+      footprint: '2x2',
+      canBurst: true,
+      baseHp: 148,
+      baseDamage: 32,
+      attackRange: 4,
+      attackApCost: 26,
+      xpReward: 155,
+      resistances: ['fire'],
+      weaknesses: ['frost'],
+      abilities: ['cinder_cone', 'wing_gust', 'draconic_scales'],
+      trait: '2×2 Flame-Wing — scorching breath cone & knockback wing gust',
+    },
+  ],
+  fiends: [
+    {
+      id: 'fiend_soul_reaver',
+      name: 'Soul-Reaver',
+      family: 'fiends',
+      role: 'minion',
+      uniqueRole: 'soul_reaver',
+      footprint: '1x1',
+      canBurst: true,
+      baseHp: 125,
+      baseDamage: 38,
+      attackRange: 2,
+      attackApCost: 22,
+      xpReward: 210,
+      resistances: ['fire', 'dark'],
+      weaknesses: ['light', 'frost'],
+      abilities: ['soul_rend', 'hellstep', 'curse_of_weakness', 'blood_siphon'],
+      trait: 'Soul-Reaver — full tactical fiend kit; teleports and siphons HP',
+    },
+    {
+      id: 'fiend_pit_binder',
+      name: 'Pit-Binder',
+      family: 'fiends',
+      role: 'caster',
+      uniqueRole: 'pit_binder',
+      footprint: '1x1',
+      canBurst: true,
+      baseHp: 130,
+      baseDamage: 36,
+      attackRange: 5,
+      attackApCost: 24,
+      xpReward: 225,
+      resistances: ['fire', 'dark'],
+      weaknesses: ['light', 'frost'],
+      abilities: ['hellfire_chains', 'infernal_pact', 'brimstone_bolt', 'banish_step'],
+      trait: 'Pit-Binder — full tactical fiend kit; chains heroes and buffs fiends',
+    },
+  ],
+  aberrations: [
+    {
+      id: 'aberration_mind_flayer',
+      name: 'Mind-Flayer',
+      family: 'aberrations',
+      role: 'caster',
+      uniqueRole: 'mind_flayer',
+      footprint: '1x1',
+      canBurst: true,
+      baseHp: 162,
+      baseDamage: 44,
+      attackRange: 5,
+      attackApCost: 22,
+      xpReward: 295,
+      resistances: ['dark'],
+      weaknesses: ['light'],
+      abilities: ['psychic_lance', 'ct_fracture', 'mind_snare', 'void_blink'],
+      trait: 'Mind-Flayer — full eldritch kit; warps CT timeline and stuns minds',
+    },
+  ],
+  core_mix: [
+    {
+      id: 'core_conduit',
+      name: 'Core Conduit',
+      family: 'core_mix',
+      role: 'caster',
+      uniqueRole: 'core_conduit',
+      footprint: '1x1',
+      canBurst: true,
+      baseHp: 195,
+      baseDamage: 48,
+      attackRange: 6,
+      attackApCost: 22,
+      xpReward: 375,
+      abilities: ['prism_beam', 'aegis_pulse', 'miasma_surge', 'temporal_haste'],
+      trait: 'Core Conduit — channels full prismatic kit & hastes allies',
+    },
+  ],
+};
+
+const MULTI_TILE_UNIT_OVERRIDES: Readonly<Record<string, FootprintShape>> = {
+  werebear_mauler: '2x2',
+  cave_troll: '2x2',
+  cinder_drake: '2x2',
+  abyssal_brute: '2x2',
+  core_sentinel: '2x2',
+  boss_troll_queen: '3x3',
+  boss_rift_conduit: '3x3',
+  boss_elder_wyrm: '4x4_circle',
+  boss_dungeon_core: '4x4_circle',
+};
+
+const FULL_KIT_FAMILIES = new Set<MonsterFamilyId>(['fiends', 'aberrations', 'core_mix']);
+
+// Apply unique roles, footprints, progressive ability kits, and Intelligence-Driven Burst flags
+for (const band of MONSTER_FAMILIES) {
+  const extras = EXTRA_UNIQUE_ROLE_UNITS[band.family] ?? [];
+  band.units.push(...extras);
+
+  const allInBand = [...band.units, band.boss];
+  for (const tpl of allInBand) {
+    const fpOverride = MULTI_TILE_UNIT_OVERRIDES[tpl.id];
+    if (fpOverride) tpl.footprint = fpOverride;
+    if (!tpl.footprint) tpl.footprint = '1x1';
+
+    // Intelligence-Driven Burst: Leaders, Bosses, and late-game Fiends/Aberrations/Core
+    if (
+      tpl.canBurst === undefined &&
+      (tpl.role === 'leader' || tpl.role === 'boss' || FULL_KIT_FAMILIES.has(band.family))
+    ) {
+      tpl.canBurst = true;
+    }
+
+    // Progressive ability complexity by depth (Goblinoids = 1 -> Mid = 2 -> Late = 3-4)
+    if (!tpl.abilities) {
+      if (band.family === 'goblinoids') {
+        tpl.abilities = [`${tpl.id}_signature`];
+      } else if (FULL_KIT_FAMILIES.has(band.family) || tpl.role === 'boss') {
+        tpl.abilities = [
+          `${tpl.id}_primary`,
+          `${tpl.id}_tactical`,
+          `${tpl.id}_disrupt`,
+          `${tpl.id}_finisher`,
+        ];
+      } else if (tpl.role === 'leader' || tpl.role === 'caster') {
+        tpl.abilities = [`${tpl.id}_primary`, `${tpl.id}_command`];
+      } else {
+        tpl.abilities = [`${tpl.id}_signature`];
+      }
+    }
+  }
+}
 
 export function getFamilyBandForFloor(floor: number): MonsterFamilyBand {
   const clamped = Math.max(1, floor);

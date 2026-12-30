@@ -1,5 +1,5 @@
 import { MONSTER_FAMILIES } from '../data/enemies';
-import { manhattanDistance } from './grid';
+import { damageOozeAtTile, getNearestOccupiedTile } from './footprints';
 import {
   COVER_DEFENSE_BONUS,
   evaluateMiasmaTick,
@@ -104,7 +104,8 @@ export function computeAttackPreview(
   spec: SkillAttackSpec,
   options?: { bonusDamage?: number; defenderEvade?: number },
 ): AttackPreview {
-  const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, defender.pos);
+  const nearest = getNearestOccupiedTile(attacker.pos, defender);
+  const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, nearest.pos);
   const coverPenalty = COVER_DEFENSE_BONUS[cover];
   const smokeBonus = getStatusMagnitude(defender, 'smoke_evade');
   const evade = (options?.defenderEvade ?? 0) + smokeBonus;
@@ -134,16 +135,19 @@ export function resolveAttack(
     bonusDamage?: number;
     /** Optional defender evade stat bonus (from Agility). */
     defenderEvade?: number;
+    /** Specific tile targeted on a multi-tile / Amorphous Ooze defender. */
+    targetTile?: GridPos;
   },
 ): AttackOutcome {
   if (!canUseSkill(attacker, spec.id, spec.apCost)) {
     throw new Error(`Unit ${attacker.id} cannot use skill ${spec.id}`);
   }
-  const dist = manhattanDistance(attacker.pos, defender.pos);
+  const nearest = getNearestOccupiedTile(attacker.pos, defender);
+  const dist = nearest.distance;
   if (dist > spec.range) {
     throw new Error(`Target out of range (${dist} > ${spec.range})`);
   }
-  if (dist > 1 && !hasLineOfSight(map, attacker.pos, defender.pos)) {
+  if (dist > 1 && !hasLineOfSight(map, attacker.pos, nearest.pos)) {
     throw new Error(`No line of sight to target ${defender.id}`);
   }
 
@@ -159,7 +163,7 @@ export function resolveAttack(
     cooldowns: nextCooldowns,
   };
 
-  const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, defender.pos);
+  const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, nearest.pos);
   const coverPenalty = COVER_DEFENSE_BONUS[cover];
   const smokeBonus = getStatusMagnitude(defender, 'smoke_evade');
   const evade = (options?.defenderEvade ?? 0) + smokeBonus;
@@ -197,15 +201,28 @@ export function resolveAttack(
     Math.round(rawDamage * critMultiplier * affinityMultiplier) - guardReduction,
   );
 
-  const newHp = Math.max(0, defender.hp - finalDamage);
-  const isZero = newHp === 0;
+  // Amorphous Ooze routes damage to the targeted square's own HP bar
+  let updatedDefender: CombatUnit;
+  let isZero = false;
+  if (defender.footprint === 'amorphous' && defender.oozeCells && defender.oozeCells.length > 0) {
+    const oozeHit = damageOozeAtTile(defender, options?.targetTile ?? nearest.pos, finalDamage);
+    updatedDefender = oozeHit.ooze;
+    isZero = oozeHit.killed;
+  } else {
+    const newHp = Math.max(0, defender.hp - finalDamage);
+    isZero = newHp === 0;
+    updatedDefender = {
+      ...defender,
+      hp: newHp,
+    };
+  }
+
   const defenderDowned = isZero && Boolean(options?.nonLethalDowned);
   const defenderKilled = isZero && !defenderDowned;
   const forcedDrop = Boolean(spec.forcesDrop && defender.carryingUnitId);
 
-  let updatedDefender: CombatUnit = {
-    ...defender,
-    hp: newHp,
+  updatedDefender = {
+    ...updatedDefender,
     downed: defender.downed || defenderDowned,
   };
 

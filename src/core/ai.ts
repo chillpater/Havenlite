@@ -1,3 +1,4 @@
+import { getUnitOccupiedTiles } from './footprints';
 import {
   BASE_MOVE_AP_COST,
   findPath,
@@ -29,7 +30,9 @@ function buildBlockedSet(allUnits: readonly CombatUnit[], selfId: string): Set<s
   for (const u of allUnits) {
     if (u.id === selfId) continue;
     if (u.hp > 0 && !u.downed) {
-      blocked.add(posKey(u.pos));
+      for (const occ of getUnitOccupiedTiles(u)) {
+        blocked.add(posKey(occ));
+      }
     }
   }
   return blocked;
@@ -76,7 +79,8 @@ export function selectLeaderFocusTarget(
  * - `ranged` / `caster`: seeks directional cover with LOS at range
  * - `leader` / `minion`: coordinates focus fire on the leader's designated target
  * - `brute` / `boss`: closes distance aggressively and attacks in melee
- * Respects 100-AP economy and Burst thresholds; never emits illegal moves.
+ * Respects 100-AP economy and Intelligence-Driven Burst (low-intelligence enemies stay ≤50 AP;
+ * Leaders, Fiends, Aberrations, and Bosses with `canBurst` may Burst past 50 AP).
  */
 export function decideAiAction(
   map: MapState,
@@ -85,6 +89,11 @@ export function decideAiAction(
   ctx?: AiTurnContext,
 ): AiDecision {
   if (unit.hp <= 0 || unit.downed || unit.apRemaining < BASE_MOVE_AP_COST) {
+    return { type: 'end_turn' };
+  }
+
+  // Intelligence-Driven Burst: low-intelligence monsters stop at the 50-AP threshold
+  if (!unit.canBurst && unit.apSpentThisTurn >= BURST_AP_THRESHOLD) {
     return { type: 'end_turn' };
   }
 

@@ -26,6 +26,13 @@ import {
   stageHeroAtStairs,
 } from './core/expedition';
 import { computeVisionRadius, recomputeFogOfWar } from './core/fog';
+import {
+  feedOozeOnCorpse,
+  findUnitAtTile,
+  getNearestOccupiedTile,
+  getUnitOccupiedTiles,
+  spawnCorpseFromUnit,
+} from './core/footprints';
 import { findPath, getReachableTiles, manhattanDistance, posKey } from './core/grid';
 import { buildInitialVillageFromIntro, type IntroMusterChoice } from './core/introFlow';
 import { equipItemInVillage, unequipItemInVillage } from './core/inventory';
@@ -709,7 +716,11 @@ function bootstrap(): void {
       const set = new Set<string>();
       for (const u of expedition.combat.units) {
         if (u.id === excludeId) continue;
-        if (u.hp > 0 && !u.downed) set.add(posKey(u.pos));
+        if (u.hp > 0 && !u.downed) {
+          for (const occ of getUnitOccupiedTiles(u)) {
+            set.add(posKey(occ));
+          }
+        }
       }
       return set;
     }
@@ -997,8 +1008,47 @@ function bootstrap(): void {
       aiStepsThisTurn += 1;
 
       try {
-        const decision = decideAiAction(expedition.map, enemy, expedition.combat.units);
         const now = performance.now();
+
+        // Amorphous Ooze feeds on any adjacent walkable corpse (heals first, overflow grows new squares)
+        if (enemy.slimeSubspecies === 'ooze' && enemy.apRemaining >= 25) {
+          const adjCorpse = (expedition.map.corpses ?? []).find((c) =>
+            getUnitOccupiedTiles(enemy).some((t) => manhattanDistance(t, c.pos) <= 1),
+          );
+          if (adjCorpse) {
+            const fed = feedOozeOnCorpse(
+              expedition.map,
+              enemy,
+              adjCorpse.id,
+              buildBlockedKeys(enemy.id),
+            );
+            if (fed.absorbedHp > 0) {
+              expedition.combat.units = expedition.combat.units.map((u) =>
+                u.id === enemy.id
+                  ? {
+                      ...fed.ooze,
+                      apRemaining: Math.max(0, u.apRemaining - 25),
+                      apSpentThisTurn: u.apSpentThisTurn + 25,
+                    }
+                  : u,
+              );
+              vfx.spawnFloatingText(
+                adjCorpse.pos,
+                fed.squaresGrown > 0 ? `GROW +${fed.absorbedHp}` : `ABSORB +${fed.absorbedHp}`,
+                '#4ade80',
+                now,
+              );
+              pushLog(
+                `${enemy.name} fed on ${adjCorpse.sourceUnitName}'s corpse (+${fed.absorbedHp} HP${fed.squaresGrown > 0 ? `, grew +${fed.squaresGrown} sq` : ''}).`,
+              );
+              refreshUi();
+              window.setTimeout(() => runEnemyStep(epoch), 260);
+              return;
+            }
+          }
+        }
+
+        const decision = decideAiAction(expedition.map, enemy, expedition.combat.units);
 
         if (decision.type === 'move') {
           const dest = decision.path.at(-1);
@@ -1121,25 +1171,31 @@ function bootstrap(): void {
       const spec = selectedActionId ? currentAttackSpecs.get(selectedActionId) : undefined;
       if (!spec) return;
 
-      const target = expedition.combat.units.find(
-        (u) =>
-          (u.faction === 'enemy' || u.faction === 'unaligned') &&
-          u.hp > 0 &&
-          u.pos.x === tile.x &&
-          u.pos.y === tile.y,
-      );
+      const clicked = findUnitAtTile(expedition.combat.units, tile);
+      const target =
+        clicked &&
+        (clicked.faction === 'enemy' || clicked.faction === 'unaligned') &&
+        clicked.hp > 0
+          ? clicked
+          : undefined;
       if (!target) return;
 
       try {
         const bonuses = computeHeroCombatBonuses(hero, Boolean(spec.isMagic));
         const outcome = resolveAttack(expedition.map, active, target, spec, rng, {
           bonusDamage: bonuses.bonusDamage,
+          targetTile: tile,
         });
         expedition.combat.units = expedition.combat.units.map((u) => {
           if (u.id === active.id) return outcome.attacker;
           if (u.id === target.id) return outcome.defender;
           return u;
         });
+
+        // Spawn walkable corpse marker when a living monster is slain (for Ooze feeding & Necromancy)
+        if (outcome.defenderKilled) {
+          spawnCorpseFromUnit(expedition.map, outcome.defender);
+        }
 
         // Aggro 3rd-party monsters when attacked (flips ground ring amber -> red)
         if (target.faction === 'unaligned') {
@@ -1170,7 +1226,7 @@ function bootstrap(): void {
           spec.isMagic ? 'spell' : outcome.hit ? (outcome.crit ? 'crit' : 'hit') : 'miss',
         );
         const hitFmt = formatHitFloatingText(outcome);
-        vfx.spawnFloatingText(target.pos, hitFmt.text, hitFmt.color, now);
+        vfx.spawnFloatingText(tile, hitFmt.text, hitFmt.color, now);
         pushLog(
           outcome.hit
             ? `${active.name} hit ${target.name} for ${hitFmt.text}.`
@@ -1210,18 +1266,18 @@ function bootstrap(): void {
         } else if (tile && active && active.faction === 'player' && selectedActionId) {
           overlays.previewPath = [];
           const spec = currentAttackSpecs.get(selectedActionId);
-          const target = expedition.combat.units.find(
-            (u) =>
-              (u.faction === 'enemy' || u.faction === 'unaligned') &&
-              u.hp > 0 &&
-              u.pos.x === tile.x &&
-              u.pos.y === tile.y,
-          );
+          const hovered = findUnitAtTile(expedition.combat.units, tile);
+          const target =
+            hovered &&
+            (hovered.faction === 'enemy' || hovered.faction === 'unaligned') &&
+            hovered.hp > 0
+              ? hovered
+              : undefined;
           if (spec && target) {
-            const dist = manhattanDistance(active.pos, target.pos);
+            const nearest = getNearestOccupiedTile(active.pos, target);
             if (
-              dist <= spec.range &&
-              (dist <= 1 || hasLineOfSight(expedition.map, active.pos, target.pos))
+              nearest.distance <= spec.range &&
+              (nearest.distance <= 1 || hasLineOfSight(expedition.map, active.pos, nearest.pos))
             ) {
               const bonuses = computeHeroCombatBonuses(
                 getActiveHero(active),
@@ -1230,7 +1286,7 @@ function bootstrap(): void {
               const prev = computeAttackPreview(expedition.map, active, target, spec, {
                 bonusDamage: bonuses.bonusDamage,
               });
-              overlays.targetPreview = { pos: target.pos, ...prev };
+              overlays.targetPreview = { pos: tile, ...prev };
               hoveredApCost = spec.apCost;
             } else {
               hoveredApCost = null;
