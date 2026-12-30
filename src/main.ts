@@ -1449,7 +1449,7 @@ function bootstrap(): void {
       const maxHp = Math.round((role === 'brute' ? 18 : 13) * preset.enemyHpMultiplier);
       units.push({
         id: `goblin-${i + 1}`,
-        name: role === 'snatcher' ? 'Snatcher' : role === 'ranged' ? 'Slinger' : 'Brute',
+        name: role === 'snatcher' ? 'Goblin' : role === 'ranged' ? 'Goblin Slinger' : 'Hobgoblin',
         faction: 'enemy',
         role,
         family: 'goblinoids',
