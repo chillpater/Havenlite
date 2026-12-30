@@ -85,6 +85,10 @@ export function evaluateElementalAffinity(
   school: MagicTreeId | undefined,
   defender: CombatUnit,
 ): ElementalAffinityResult {
+  // Zombies have high damage resistance to everything except Fire
+  if (defender.undeadKind === 'zombie') {
+    return school === 'fire' ? 'weak' : 'resist';
+  }
   if (!school || !defender.family || school === 'animal_summoning') return 'neutral';
   const band = MONSTER_FAMILIES.find((b) => b.family === defender.family);
   if (!band) return 'neutral';
@@ -191,7 +195,14 @@ export function resolveAttack(
   const crit = critRoll <= spec.critChance;
 
   const affinity = evaluateElementalAffinity(spec.elementalSchool, defender);
-  const affinityMultiplier = affinity === 'weak' ? 1.3 : affinity === 'resist' ? 0.7 : 1;
+  const affinityMultiplier =
+    affinity === 'weak'
+      ? 1.3
+      : affinity === 'resist'
+        ? defender.undeadKind === 'zombie'
+          ? 0.5
+          : 0.7
+        : 1;
 
   const rawDamage = spec.baseDamage + (options?.bonusDamage ?? 0);
   const guardReduction = getStatusMagnitude(defender, 'guard');

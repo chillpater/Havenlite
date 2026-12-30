@@ -142,7 +142,14 @@ describe('Multi-Tile Footprints, Gelatinous Cube & Amorphous Ooze Engine', () =>
       const skel = createUndeadVariantTemplate(goblin, 'skeleton');
       const zomb = createUndeadVariantTemplate(goblin, 'zombie');
       expect(skel.attackApCost).toBeLessThan(goblin.attackApCost); // Skeleton = fast
-      expect(zomb.baseHp).toBeGreaterThan(goblin.baseHp); // Zombie = strong
+      expect(skel.baseHp).toBeLessThan(goblin.baseHp); // Skeleton = low HP
+      expect(zomb.attackApCost).toBeGreaterThan(goblin.attackApCost); // Zombie = slow
+      expect(zomb.baseHp).toBeGreaterThan(goblin.baseHp); // Zombie = strong HP
+      expect(zomb.baseDamage).toBeGreaterThan(goblin.baseDamage); // Zombie = strong dmg
+      expect(zomb.resistances).toContain('physical');
+      expect(zomb.resistances).toContain('frost');
+      expect(zomb.resistances).not.toContain('fire');
+      expect(zomb.weaknesses).toEqual(['fire']);
     }
 
     // Tier 3 (largest) is rare on Floor 1 and much more frequent on Floor 95

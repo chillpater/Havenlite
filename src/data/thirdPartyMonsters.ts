@@ -251,7 +251,8 @@ export const SLIME_FAMILY_TEMPLATES: readonly MonsterTemplate[] = [
 ];
 
 /**
- * Generates a Skeleton (fast) or Zombie (strong) Undead variant of any living dungeon monster.
+ * Generates a Skeleton (fast, low HP) or Zombie (slow, strong, high resistance to everything except Fire)
+ * Undead variant of any living dungeon monster.
  */
 export function createUndeadVariantTemplate(
   base: MonsterTemplate,
@@ -266,14 +267,14 @@ export function createUndeadVariantTemplate(
     family: 'undead',
     undeadKind: kind,
     rarityTier: baseRarity,
-    baseHp: Math.max(8, Math.round(base.baseHp * (isSkeleton ? 0.8 : 1.35))),
-    baseDamage: Math.max(3, Math.round(base.baseDamage * (isSkeleton ? 1.0 : 1.25))),
-    attackApCost: Math.max(16, Math.round(base.attackApCost * (isSkeleton ? 0.8 : 1.2))),
-    weaknesses: ['light', 'fire'],
-    resistances: ['dark'],
+    baseHp: Math.max(6, Math.round(base.baseHp * (isSkeleton ? 0.55 : 1.35))),
+    baseDamage: Math.max(3, Math.round(base.baseDamage * (isSkeleton ? 1.0 : 1.3))),
+    attackApCost: Math.max(14, Math.round(base.attackApCost * (isSkeleton ? 0.72 : 1.35))),
+    weaknesses: isSkeleton ? ['light', 'fire'] : ['fire'],
+    resistances: isSkeleton ? ['dark'] : ['physical', 'frost', 'earth', 'air', 'light', 'dark'],
     trait: isSkeleton
-      ? `Fast Skeleton variant of ${base.name}; unaligned, hostile to everything`
-      : `Strong Zombie variant of ${base.name}; unaligned, hostile to everything`,
+      ? `Fast, low-HP Skeleton variant of ${base.name}; unaligned, hostile to everything`
+      : `Slow, strong Zombie variant of ${base.name} with high resistance to everything except Fire; unaligned, hostile to everything`,
   };
 }
 
