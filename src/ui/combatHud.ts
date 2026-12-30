@@ -13,6 +13,7 @@ export interface HudActionButton {
   label: string;
   apCost: number;
   tab: DockTabId;
+  range?: number;
   hotkey?: string;
   disabled?: boolean;
   active?: boolean;
@@ -139,6 +140,7 @@ export class CombatHud {
         typeof act.chargesRemaining === 'number'
           ? `<span class="charge-pill">×${act.chargesRemaining}</span>`
           : '';
+      const rangeTag = typeof act.range === 'number' ? ` · Rng ${act.range}` : '';
       const keyTag = act.hotkey ? `<kbd>${act.hotkey}</kbd>` : '';
       return `
         <button
@@ -149,7 +151,7 @@ export class CombatHud {
           ${act.disabled || !isPlayerTurn ? 'disabled' : ''}
         >
           <span class="act-top">${keyTag}<span>${act.label}</span>${chargeTag}</span>
-          <span class="act-meta">${act.apCost} AP ${burstTag} ${cdTag}</span>
+          <span class="act-meta">${act.apCost} AP${rangeTag} ${burstTag} ${cdTag}</span>
         </button>
       `;
     };

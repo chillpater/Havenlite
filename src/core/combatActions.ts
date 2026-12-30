@@ -3,12 +3,15 @@ import type { HudActionButton } from '../ui/combatHud';
 import type { TimelineEventChip } from '../ui/timelineBar';
 import type { AttackOutcome, SkillAttackSpec } from './combat';
 import type { BossEncounterMeta } from './encounters';
-import { manhattanDistance } from './grid';
+import { getNearestOccupiedTile, getUnitOccupiedTiles } from './footprints';
+import { isTileWalkableKind, manhattanDistance } from './grid';
+import { hasLineOfSight } from './los';
 import { SEND_SAFE_AP_COST } from './objectives';
 import { getAvailableActiveSkillsForHero, getCarryOverPassivesForHero } from './progression';
 import type {
   CombatUnit,
   DungeonObject,
+  GridPos,
   Hero,
   ItemTreeId,
   MagicTreeId,
@@ -162,6 +165,7 @@ export function buildHeroCombatActions(
         id: baseWeaponSpec.id,
         label: weapon ? weapon.name : 'Unarmed Strike',
         apCost: baseWeaponSpec.apCost,
+        range: baseWeaponSpec.range,
         tab: 'weapon',
         active: selectedActionId === baseWeaponSpec.id,
         disabled: !isPlayer || unit.apRemaining < baseWeaponSpec.apCost,
@@ -184,6 +188,7 @@ export function buildHeroCombatActions(
             id: spec.id,
             label: node.name,
             apCost: spec.apCost,
+            range: spec.range,
             tab: 'weapon',
             active: selectedActionId === spec.id,
             cooldownRemaining: cd,
@@ -204,6 +209,7 @@ export function buildHeroCombatActions(
           id: spec.id,
           label: node.name,
           apCost: spec.apCost,
+          range: spec.range,
           tab: 'magic',
           active: selectedActionId === spec.id,
           cooldownRemaining: cd,
@@ -238,6 +244,7 @@ export function buildHeroCombatActions(
         active: selectedActionId === 'use_consumable',
         disabled: !isPlayer || unit.apRemaining < cost,
       };
+      if (isScroll) itemBtn.range = 5;
       if (typeof cons.charges === 'number') {
         itemBtn.chargesRemaining = cons.charges;
       }
@@ -265,6 +272,7 @@ export function buildHeroCombatActions(
         id: DEFAULT_MELEE_SPEC.id,
         label: 'Strike',
         apCost: DEFAULT_MELEE_SPEC.apCost,
+        range: DEFAULT_MELEE_SPEC.range,
         tab: 'weapon',
         active: selectedActionId === DEFAULT_MELEE_SPEC.id,
         disabled: !isPlayer || unit.apRemaining < DEFAULT_MELEE_SPEC.apCost,
@@ -442,4 +450,51 @@ export function formatHitFloatingText(outcome: AttackOutcome): { text: string; c
         ? '#cbd5e1'
         : '#ef4444';
   return { text: `${base}${affinityTag}`, color };
+}
+
+/**
+ * Computes clean attack range overlay tiles:
+ * - `rangeTiles`: visible, walkable floor tiles within weapon/spell range & LOS
+ * - `targetTiles`: occupied tiles of valid living enemy/unaligned targets in range & LOS
+ */
+export function computeAttackRangeOverlay(
+  map: MapState,
+  attacker: CombatUnit,
+  units: readonly CombatUnit[],
+  range: number,
+  includeUnaligned: boolean,
+): { rangeTiles: GridPos[]; targetTiles: GridPos[] } {
+  const rangeTiles: GridPos[] = [];
+  const targetTiles: GridPos[] = [];
+  if (range <= 0) return { rangeTiles, targetTiles };
+
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const tile = map.tiles[y]?.[x];
+      if (!tile || tile.fog !== 'visible' || !isTileWalkableKind(tile.kind)) continue;
+      const p = { x, y };
+      const d = manhattanDistance(attacker.pos, p);
+      if (d > 0 && d <= range && (d <= 1 || hasLineOfSight(map, attacker.pos, p))) {
+        rangeTiles.push(p);
+      }
+    }
+  }
+
+  for (const u of units) {
+    if (u.hp <= 0 || u.downed) continue;
+    const isValidTarget = u.faction === 'enemy' || (includeUnaligned && u.faction === 'unaligned');
+    if (!isValidTarget) continue;
+    const nearest = getNearestOccupiedTile(attacker.pos, u);
+    if (
+      nearest.distance > 0 &&
+      nearest.distance <= range &&
+      (nearest.distance <= 1 || hasLineOfSight(map, attacker.pos, nearest.pos))
+    ) {
+      for (const occ of getUnitOccupiedTiles(u)) {
+        targetTiles.push(occ);
+      }
+    }
+  }
+
+  return { rangeTiles, targetTiles };
 }

@@ -23,6 +23,8 @@ export interface TacticalOverlayState {
   pendingConfirmTile: GridPos | null;
   /** Tiles within active attack range. */
   attackRangeTiles: readonly GridPos[];
+  /** Valid enemy tiles currently in range & LOS of the selected attack. */
+  attackTargetTiles: readonly GridPos[];
   /** Tiles threatened by an armed Overwatch / Reaction stance. */
   overwatchTiles: readonly GridPos[];
   /** Minimal floating target numbers (Hit % and Damage range only). */
@@ -37,6 +39,7 @@ export function createEmptyOverlayState(): TacticalOverlayState {
     hoveredTile: null,
     pendingConfirmTile: null,
     attackRangeTiles: [],
+    attackTargetTiles: [],
     overwatchTiles: [],
     targetPreview: null,
   };
@@ -71,7 +74,8 @@ function drawOverlayDiamond(
 /**
  * Renders tactical grid overlays on top of the floor layer (T2.3):
  * - Normal AP vs. Burst AP movement diamonds
- * - Attack range & Overwatch threat zones
+ * - Attack range & pulsing valid-target reticles
+ * - Overwatch threat zones
  * - A* path preview & mobile two-tap confirmation highlight
  * - Subtle miasma haze pulse on visible miasma tiles
  */
@@ -98,8 +102,10 @@ export function drawTacticalOverlays(
     );
   }
 
-  // 2. Attack range highlights
+  // 2. Attack range highlights (visible floor tiles in weapon/spell range & LOS)
   for (const pos of state.attackRangeTiles) {
+    const tile = map.tiles[pos.y]?.[pos.x];
+    if (!tile || tile.fog !== 'visible') continue;
     const pt = worldToScreen(pos.x, pos.y, camera, viewportWidth, viewportHeight);
     drawOverlayDiamond(
       ctx,
@@ -107,7 +113,24 @@ export function drawTacticalOverlays(
       pt.y,
       camera.zoom,
       'rgba(239, 68, 68, 0.22)',
-      'rgba(248, 113, 113, 0.8)',
+      'rgba(248, 113, 113, 0.72)',
+    );
+  }
+
+  // 2b. Pulsing valid in-range target reticles
+  const targetPulse = 0.34 + 0.16 * Math.sin(nowMs / 260);
+  for (const pos of state.attackTargetTiles) {
+    const tile = map.tiles[pos.y]?.[pos.x];
+    if (!tile || tile.fog !== 'visible') continue;
+    const pt = worldToScreen(pos.x, pos.y, camera, viewportWidth, viewportHeight);
+    drawOverlayDiamond(
+      ctx,
+      pt.x,
+      pt.y,
+      camera.zoom,
+      `rgba(239, 68, 68, ${targetPulse.toFixed(2)})`,
+      '#fbbf24',
+      0.95,
     );
   }
 

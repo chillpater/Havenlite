@@ -5,6 +5,7 @@ import { computeAttackPreview, resolveAttack, type SkillAttackSpec } from './cor
 import {
   buildBossTimelineEvents,
   buildHeroCombatActions,
+  computeAttackRangeOverlay,
   computeHeroCombatBonuses,
   DEFAULT_MELEE_SPEC,
   DEFAULT_RANGED_SPEC,
@@ -782,6 +783,7 @@ function bootstrap(): void {
 
       overlays.apSpentThisTurn = active?.apSpentThisTurn ?? 0;
       overlays.attackRangeTiles = [];
+      overlays.attackTargetTiles = [];
 
       if (active) {
         const built = buildHeroCombatActions(
@@ -827,21 +829,15 @@ function bootstrap(): void {
         const spec = currentAttackSpecs.get(selectedActionId);
         const range = spec ? spec.range : selectedActionId === 'interact' ? 1 : 0;
         if (range > 0) {
-          const tiles: GridPos[] = [];
-          for (let y = 0; y < expedition.map.height; y++) {
-            for (let x = 0; x < expedition.map.width; x++) {
-              const p = { x, y };
-              const d = manhattanDistance(active.pos, p);
-              if (
-                d > 0 &&
-                d <= range &&
-                (d <= 1 || hasLineOfSight(expedition.map, active.pos, p))
-              ) {
-                tiles.push(p);
-              }
-            }
-          }
-          overlays.attackRangeTiles = tiles;
+          const ov = computeAttackRangeOverlay(
+            expedition.map,
+            active,
+            expedition.combat.units,
+            range,
+            true,
+          );
+          overlays.attackRangeTiles = ov.rangeTiles;
+          overlays.attackTargetTiles = spec ? ov.targetTiles : [];
         }
       } else {
         overlays.reachable = new Map();
@@ -1773,6 +1769,7 @@ function bootstrap(): void {
 
       overlays.apSpentThisTurn = active?.apSpentThisTurn ?? 0;
       overlays.attackRangeTiles = [];
+      overlays.attackTargetTiles = [];
 
       if (active) {
         const hero = active.sourceHeroId
@@ -1816,17 +1813,9 @@ function bootstrap(): void {
         const spec = currentAttackSpecs.get(selectedActionId);
         const range = spec ? spec.range : selectedActionId === 'send_safe' ? 1 : 0;
         if (range > 0) {
-          const tiles: GridPos[] = [];
-          for (let y = 0; y < map.height; y++) {
-            for (let x = 0; x < map.width; x++) {
-              const p = { x, y };
-              const d = manhattanDistance(active.pos, p);
-              if (d > 0 && d <= range && (d <= 1 || hasLineOfSight(map, active.pos, p))) {
-                tiles.push(p);
-              }
-            }
-          }
-          overlays.attackRangeTiles = tiles;
+          const ov = computeAttackRangeOverlay(map, active, units, range, false);
+          overlays.attackRangeTiles = ov.rangeTiles;
+          overlays.attackTargetTiles = spec ? ov.targetTiles : [];
         }
       } else {
         overlays.reachable = new Map();
