@@ -1,4 +1,4 @@
-import type { GridPos, MapState, Tile, TileKind } from './types';
+import type { GridPos, MapState, Tile, TileEffectKind, TileKind } from './types';
 
 /** Default movement cost per orthogonal tile in the 100-AP economy. */
 export const BASE_MOVE_AP_COST = 10;
@@ -35,12 +35,45 @@ export function isTileWalkableKind(kind: TileKind): boolean {
   return kind !== 'wall' && kind !== 'full_cover' && kind !== 'half_cover';
 }
 
+export function addTileEffect(
+  map: MapState,
+  pos: GridPos,
+  kind: TileEffectKind,
+  remainingTurns = 3,
+): void {
+  if (!inBounds(map, pos)) return;
+  if (!map.tileEffects) map.tileEffects = {};
+  const key = posKey(pos);
+  const existing = (map.tileEffects[key] ?? []).filter((e) => e.kind !== kind);
+  map.tileEffects[key] = [...existing, { kind, remainingTurns }];
+}
+
+export function hasTileEffect(map: MapState, pos: GridPos, kind: TileEffectKind): boolean {
+  const list = map.tileEffects?.[posKey(pos)];
+  if (!list) return false;
+  return list.some((e) => e.kind === kind && e.remainingTurns > 0);
+}
+
 export function getMoveCostForTile(tile: Tile): number {
   // Miasma tiles are walkable but slightly heavier to wade through (12 AP vs 10 AP).
   if (tile.kind === 'miasma' || tile.miasmaIntensity > 0) {
     return BASE_MOVE_AP_COST + 2;
   }
   return BASE_MOVE_AP_COST;
+}
+
+/**
+ * Computes AP cost for a single step `from -> to`.
+ * Trip Vine potions double movement AP cost when moving INTO OR OUT OF an affected square.
+ */
+export function getMoveCostForStep(map: MapState, from: GridPos, to: GridPos): number {
+  const toTile = getTile(map, to);
+  if (!toTile) return BASE_MOVE_AP_COST;
+  const base = getMoveCostForTile(toTile);
+  if (hasTileEffect(map, from, 'trip_vine') || hasTileEffect(map, to, 'trip_vine')) {
+    return base * 2;
+  }
+  return base;
 }
 
 export function isWalkable(
@@ -133,7 +166,7 @@ export function findPath(
       const nextKey = posKey(nextPos);
       if (blocked?.has(nextKey)) continue;
 
-      const stepCost = getMoveCostForTile(nextTile);
+      const stepCost = getMoveCostForStep(map, currentPos, nextPos);
       const tentativeG = currentG + stepCost;
       if (options?.maxApCost !== undefined && tentativeG > options.maxApCost) continue;
 
@@ -196,7 +229,7 @@ export function getReachableTiles(
       const nextKey = posKey(nextPos);
       if (blockedKeys?.has(nextKey)) continue;
 
-      const nextCost = current.cost + getMoveCostForTile(nextTile);
+      const nextCost = current.cost + getMoveCostForStep(map, current.pos, nextPos);
       if (nextCost > maxApCost) continue;
 
       if (nextCost < (bestCost.get(nextKey) ?? Infinity)) {

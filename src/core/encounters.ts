@@ -159,10 +159,11 @@ export function spawnFloorEncounter(
       // Solo Titan (Dragon Spawn boss) fights alone; other bosses bring escort minions
       if (archetype !== 'solo_titan') {
         const escortCount = archetype === 'dungeon_core' ? 2 : 3;
+        const escortPool = band.units.filter((u) => !u.raidOnly);
         for (let i = 0; i < escortCount; i++) {
           const p = nextPos();
           if (!p) break;
-          const minionTpl = rng.pick(band.units);
+          const minionTpl = rng.pick(escortPool.length > 0 ? escortPool : band.units);
           units.push(
             scaleTemplateToUnit(
               minionTpl,
@@ -178,9 +179,10 @@ export function spawnFloorEncounter(
       }
     }
   } else {
-    // Standard floor: Full Chaos Mix past Floor 100, else current 10-floor family band
-    const pool: MonsterTemplate[] =
-      floor > 100 ? MONSTER_FAMILIES.flatMap((b) => b.units) : [...band.units];
+    // Standard floor: Full Chaos Mix past Floor 100, else current 10-floor family band (excluding raidOnly units)
+    const pool: MonsterTemplate[] = (
+      floor > 100 ? MONSTER_FAMILIES.flatMap((b) => b.units) : [...band.units]
+    ).filter((u) => !u.raidOnly);
     const leaders = pool.filter((u) => u.role === 'leader');
     const nonLeaders = pool.filter((u) => u.role !== 'leader');
 
@@ -356,4 +358,36 @@ export function tickEldritchRitual(bossMeta: BossEncounterMeta): {
     bossMeta: { ...bossMeta, ritualRoundsRemaining: next },
     megaBossTriggered: next === 0,
   };
+}
+
+/**
+ * Spawns a Miasma Burst Town Raid Goblin Wolf-Rider pair:
+ * Two separate enemies (Wolf mount + Goblin rider) occupying the exact same tile,
+ * linked via `mountedPairId` so single-target attacks roll 75% Wolf / 25% Goblin
+ * and AoE damage hits both.
+ */
+export function spawnGoblinWolfRiderPair(
+  pairIndex: number,
+  pos: GridPos,
+  difficulty: Difficulty,
+  ct = 14,
+): [CombatUnit, CombatUnit] {
+  const goblinBand = MONSTER_FAMILIES.find((b) => b.family === 'goblinoids');
+  const wolfTpl = goblinBand?.units.find((u) => u.id === 'goblin_wolf_rider_wolf');
+  const riderTpl = goblinBand?.units.find((u) => u.id === 'goblin_wolf_rider_goblin');
+  if (!wolfTpl || !riderTpl) {
+    throw new Error('Goblin Wolf-Rider templates missing from goblinoids band');
+  }
+
+  const wolfId = `raid-wolf-${pairIndex}`;
+  const riderId = `raid-rider-${pairIndex}`;
+  const wolf = scaleTemplateToUnit(wolfTpl, wolfId, pos, 1, difficulty, ct, 'enemy');
+  const rider = scaleTemplateToUnit(riderTpl, riderId, pos, 1, difficulty, ct + 2, 'enemy');
+
+  wolf.mountedPairId = riderId;
+  wolf.mountRole = 'mount';
+  rider.mountedPairId = wolfId;
+  rider.mountRole = 'rider';
+
+  return [wolf, rider];
 }

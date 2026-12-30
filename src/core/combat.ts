@@ -1,5 +1,11 @@
 import { MONSTER_FAMILIES } from '../data/enemies';
-import { damageOozeAtTile, getNearestOccupiedTile } from './footprints';
+import {
+  damageOozeAtTile,
+  getFootprintOffsets,
+  getNearestOccupiedTile,
+  getUnitOccupiedTiles,
+} from './footprints';
+import { getTile, hasTileEffect, samePos, setTile } from './grid';
 import {
   COVER_DEFENSE_BONUS,
   evaluateMiasmaTick,
@@ -15,6 +21,9 @@ import {
   type MapState,
   type StatusEffectId,
 } from './types';
+
+/** Severe projectile hit-chance penalty from a Goblin Alchemist Smoke Screen potion. */
+export const SMOKE_SCREEN_PROJECTILE_PENALTY = 45;
 
 export type ElementalAffinityResult = 'weak' | 'resist' | 'neutral';
 
@@ -97,6 +106,23 @@ export function evaluateElementalAffinity(
   return 'neutral';
 }
 
+function getSmokeScreenPenalty(
+  map: MapState,
+  attackerPos: GridPos,
+  targetPos: GridPos,
+  dist: number,
+  isMagic?: boolean,
+): number {
+  if (isMagic || dist <= 1) return 0;
+  if (
+    hasTileEffect(map, targetPos, 'smoke_screen') ||
+    hasTileEffect(map, attackerPos, 'smoke_screen')
+  ) {
+    return SMOKE_SCREEN_PROJECTILE_PENALTY;
+  }
+  return 0;
+}
+
 /**
  * Computes minimal floating preview numbers (Hit % and non-crit..crit Damage range)
  * without spoiling elemental weakness/resistance before the attack hits.
@@ -111,8 +137,15 @@ export function computeAttackPreview(
   const nearest = getNearestOccupiedTile(attacker.pos, defender);
   const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, nearest.pos);
   const coverPenalty = COVER_DEFENSE_BONUS[cover];
+  const smokeScreenPenalty = getSmokeScreenPenalty(
+    map,
+    attacker.pos,
+    nearest.pos,
+    nearest.distance,
+    spec.isMagic,
+  );
   const smokeBonus = getStatusMagnitude(defender, 'smoke_evade');
-  const evade = (options?.defenderEvade ?? 0) + smokeBonus;
+  const evade = (options?.defenderEvade ?? 0) + smokeBonus + smokeScreenPenalty;
   const hitChance = Math.max(5, Math.min(100, spec.baseAccuracy - coverPenalty - evade));
 
   const rawDamage = spec.baseDamage + (options?.bonusDamage ?? 0);
@@ -169,8 +202,15 @@ export function resolveAttack(
 
   const cover = spec.isMagic ? 'none' : getDirectionalCover(map, attacker.pos, nearest.pos);
   const coverPenalty = COVER_DEFENSE_BONUS[cover];
+  const smokeScreenPenalty = getSmokeScreenPenalty(
+    map,
+    attacker.pos,
+    nearest.pos,
+    dist,
+    spec.isMagic,
+  );
   const smokeBonus = getStatusMagnitude(defender, 'smoke_evade');
-  const evade = (options?.defenderEvade ?? 0) + smokeBonus;
+  const evade = (options?.defenderEvade ?? 0) + smokeBonus + smokeScreenPenalty;
   const hitChance = Math.max(5, Math.min(100, spec.baseAccuracy - coverPenalty - evade));
 
   const roll = rng.nextInt(1, 100);
@@ -373,5 +413,96 @@ export function summonAnimalCompanion(opts: SummonAnimalOptions): {
     caster: updatedCaster,
     summon,
     units: [...filtered, summon],
+  };
+}
+
+/**
+ * Goblin Wolf-Rider single-target resolution (Miasma Burst Town Raid):
+ * When a targeted attack aims at a tile occupied by a living mounted Wolf + Goblin pair,
+ * rolls 75% chance to target the Wolf (mount) and 25% chance to target the Goblin (rider).
+ */
+export function resolveMountedTarget(
+  defender: CombatUnit,
+  allUnits: readonly CombatUnit[],
+  rng: SeededRng,
+): CombatUnit {
+  if (!defender.mountedPairId) return defender;
+  const partner = allUnits.find(
+    (u) => u.id === defender.mountedPairId && u.hp > 0 && !u.downed && samePos(u.pos, defender.pos),
+  );
+  if (!partner) return defender;
+
+  const mount = defender.mountRole === 'mount' ? defender : partner;
+  const rider = defender.mountRole === 'rider' ? defender : partner;
+  return rng.chance(0.75) ? mount : rider;
+}
+
+/**
+ * Collects all unique living units hit by an AoE covering `affectedTiles`.
+ * - Multi-tile giants/bosses are hit once.
+ * - Mounted pairs sharing a tile (Wolf + Goblin) are BOTH hit!
+ */
+export function collectAoeTargets(
+  units: readonly CombatUnit[],
+  affectedTiles: readonly GridPos[],
+): CombatUnit[] {
+  const hits: CombatUnit[] = [];
+  for (const unit of units) {
+    if (unit.hp <= 0 || unit.downed) continue;
+    const occupied = getUnitOccupiedTiles(unit);
+    if (occupied.some((occ) => affectedTiles.some((t) => samePos(occ, t)))) {
+      hits.push(unit);
+    }
+  }
+  return hits;
+}
+
+/**
+ * Great Hob (2×2) Charge attack:
+ * Charges to `destAnchor`, smashing through any destructible cover (`half_cover`, `full_cover`)
+ * overlapped along the charge path (turning smashed tiles into `'floor'`).
+ * Solid `'wall'` tiles cannot be smashed.
+ */
+export function resolveGreatHobCharge(
+  map: MapState,
+  charger: CombatUnit,
+  pathAnchors: readonly GridPos[],
+  apCost = 35,
+): { charger: CombatUnit; smashedTiles: GridPos[] } {
+  if (charger.apRemaining < apCost) {
+    throw new Error(`Unit ${charger.id} lacks AP to Charge`);
+  }
+  const offsets = getFootprintOffsets(charger.footprint ?? '2x2');
+  const smashedTiles: GridPos[] = [];
+  let finalPos = { ...charger.pos };
+
+  for (const anchor of pathAnchors) {
+    const stepTiles = offsets.map((o) => ({ x: anchor.x + o.x, y: anchor.y + o.y }));
+    // Cannot charge through solid outer/dungeon walls
+    const hitsWall = stepTiles.some((p) => {
+      const t = getTile(map, p);
+      return !t || t.kind === 'wall';
+    });
+    if (hitsWall) break;
+
+    // Smash any destructible cover (half_cover / full_cover) into open floor
+    for (const p of stepTiles) {
+      const t = getTile(map, p);
+      if (t && (t.kind === 'half_cover' || t.kind === 'full_cover')) {
+        setTile(map, p, { kind: 'floor' });
+        smashedTiles.push(p);
+      }
+    }
+    finalPos = { ...anchor };
+  }
+
+  return {
+    charger: {
+      ...charger,
+      pos: finalPos,
+      apRemaining: charger.apRemaining - apCost,
+      apSpentThisTurn: charger.apSpentThisTurn + apCost,
+    },
+    smashedTiles,
   };
 }

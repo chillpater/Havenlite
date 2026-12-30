@@ -22,6 +22,8 @@ export interface MonsterTemplate {
   abilities?: string[];
   /** True for intelligent enemies allowed to Burst (>50 AP, +35 CT). */
   canBurst?: boolean;
+  /** True for units that only spawn in Miasma Burst Town Raids (e.g. Goblin Wolf-Rider). */
+  raidOnly?: boolean;
   slimeSubspecies?: SlimeSubspecies;
   elementalTier?: ElementalTier;
   elementalSchool?: Exclude<ElementType, 'physical'>;
@@ -828,19 +830,71 @@ export const THIRD_PARTY_MONSTERS: Readonly<Record<ThirdPartyMonsterKind, Monste
 const EXTRA_UNIQUE_ROLE_UNITS: Readonly<Record<MonsterFamilyId, readonly MonsterTemplate[]>> = {
   goblinoids: [
     {
-      id: 'goblin_sapper',
-      name: 'Goblin Sapper',
+      id: 'goblin_alchemist',
+      name: 'Goblin Alchemist',
       family: 'goblinoids',
       role: 'ranged',
-      uniqueRole: 'sapper',
+      uniqueRole: 'alchemist',
       footprint: '1x1',
       baseHp: 14,
-      baseDamage: 9,
+      baseDamage: 6,
       attackRange: 4,
-      attackApCost: 30,
-      xpReward: 18,
-      abilities: ['blackpowder_toss'],
-      trait: 'Volatile Keg — throws explosive bombs that shatter cover',
+      attackApCost: 28,
+      xpReward: 26,
+      abilities: ['alchemist_smoke', 'alchemist_trip_vine'],
+      trait:
+        'Alchemist — throws Smoke Screen potions (severely reduces projectile accuracy) and Trip Vine potions (doubles movement AP into and out of affected tile)',
+    },
+    {
+      id: 'great_hob',
+      name: 'Great Hob',
+      family: 'goblinoids',
+      role: 'brute',
+      uniqueRole: 'great_hob',
+      footprint: '2x2',
+      canBurst: false,
+      baseHp: 46,
+      baseDamage: 14,
+      attackRange: 1,
+      attackApCost: 32,
+      xpReward: 52,
+      abilities: ['great_hob_charge'],
+      trait:
+        '2×2 Great Hob — 2nd racial growth spurt: bigger, fatter, stronger, just as dumb as a goblin; Charge smashes through destructible cover',
+    },
+    {
+      id: 'goblin_wolf_rider_wolf',
+      name: 'Raid Wolf (Mount)',
+      family: 'goblinoids',
+      role: 'minion',
+      uniqueRole: 'wolf_rider_mount',
+      footprint: '1x1',
+      raidOnly: true,
+      baseHp: 18,
+      baseDamage: 7,
+      attackRange: 1,
+      attackApCost: 18,
+      xpReward: 22,
+      abilities: ['lunge_bite'],
+      trait:
+        'Miasma Raid Mount — shares a tile with its Goblin Rider (75% targeted by single-target attacks; AoE hits both)',
+    },
+    {
+      id: 'goblin_wolf_rider_goblin',
+      name: 'Goblin Wolf-Rider',
+      family: 'goblinoids',
+      role: 'ranged',
+      uniqueRole: 'wolf_rider',
+      footprint: '1x1',
+      raidOnly: true,
+      baseHp: 13,
+      baseDamage: 6,
+      attackRange: 4,
+      attackApCost: 24,
+      xpReward: 24,
+      abilities: ['mounted_javelin'],
+      trait:
+        'Miasma Raid Rider — shares a tile with its Raid Wolf (25% targeted by single-target attacks; AoE hits both)',
     },
   ],
   werebeasts: [

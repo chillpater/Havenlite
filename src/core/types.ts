@@ -283,6 +283,10 @@ export interface CombatUnit {
   carryingUnitId?: string;
   /** True when an NPC villager has been instructed to flee toward safety. */
   fleeingToSafety?: boolean;
+  /** Partner unit ID when two separate enemies share one tile (e.g. Goblin Wolf-Rider). */
+  mountedPairId?: string;
+  /** Role within a mounted pair: 'mount' (75% targeted) or 'rider' (25% targeted). */
+  mountRole?: 'mount' | 'rider';
 }
 
 export interface TimelineEntry {
@@ -308,6 +312,13 @@ export type TileKind =
   | 'safe_zone';
 
 export type FogState = 'unseen' | 'explored' | 'visible';
+
+export type TileEffectKind = 'smoke_screen' | 'trip_vine';
+
+export interface TileEffect {
+  kind: TileEffectKind;
+  remainingTurns: number;
+}
 
 export type DungeonObjectKind = 'chest' | 'trap' | 'shrine' | 'miasma_vent' | 'dropped_loot';
 
@@ -337,6 +348,8 @@ export interface MapState {
   objects: DungeonObject[];
   /** Walkable corpse markers left by slain living monsters (for Ooze feeding & Necromancy). */
   corpses?: CorpseMarker[];
+  /** Temporary tactical tile effects keyed by `x,y` (e.g. Alchemist smoke_screen, trip_vine). */
+  tileEffects?: Record<string, TileEffect[]>;
 }
 
 // ---------------------------------------------------------------------------
