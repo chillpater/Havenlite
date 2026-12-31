@@ -210,7 +210,7 @@ export interface ReactionStance {
   remainingTriggers: number;
 }
 
-export type FootprintShape = '1x1' | '2x2' | '3x3' | '4x4_circle' | 'amorphous';
+export type FootprintShape = '1x1' | '1x2' | '2x2' | '3x3' | '4x4_circle' | 'amorphous';
 
 export type SlimeSubspecies = 'splitting' | 'elemental' | 'ooze' | 'cube';
 
@@ -287,6 +287,10 @@ export interface CombatUnit {
   mountedPairId?: string;
   /** Role within a mounted pair: 'mount' (75% targeted) or 'rider' (25% targeted). */
   mountRole?: 'mount' | 'rider';
+  /** Hero-style 4-slot equipment on intelligent creatures (covers roles & defines mid-combat loot). */
+  equipment?: HeroEquipment;
+  /** Once-per-battle ability IDs already spent in the current battle (e.g. 'naga_venom_spit'). */
+  oncePerBattleUsed?: string[];
 }
 
 export interface TimelineEntry {

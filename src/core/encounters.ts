@@ -4,6 +4,7 @@ import {
   MONSTER_FAMILIES,
   type MonsterTemplate,
 } from '../data/enemies';
+import { instantiateItem } from '../data/items';
 import { pickDepthWeightedThirdParty } from '../data/thirdPartyMonsters';
 import { DIFFICULTY_PRESETS, getStoryTargetFloor } from './difficulty';
 import { manhattanDistance } from './grid';
@@ -14,6 +15,7 @@ import {
   type Difficulty,
   type GameMode,
   type GridPos,
+  type HeroEquipment,
   type MonsterFamilyId,
   type ThirdPartyMonsterKind,
 } from './types';
@@ -53,6 +55,19 @@ export function isBossFloor(floor: number, mode: GameMode, difficulty: Difficult
   const target = getStoryTargetFloor(mode, difficulty);
   if (target !== null && floor === target) return true;
   return floor > 0 && floor % 6 === 0;
+}
+
+function buildEnemyEquipment(tpl: MonsterTemplate, unitId: string): HeroEquipment | undefined {
+  if (!tpl.isIntelligent && !tpl.defaultLoadout) return undefined;
+  const loadout = tpl.defaultLoadout ?? {};
+  return {
+    weapon: loadout.weapon ? instantiateItem(loadout.weapon, `${unitId}-weapon`) : null,
+    armor: loadout.armor ? instantiateItem(loadout.armor, `${unitId}-armor`) : null,
+    trinket: loadout.trinket ? instantiateItem(loadout.trinket, `${unitId}-trinket`) : null,
+    consumable: loadout.consumable
+      ? instantiateItem(loadout.consumable, `${unitId}-consumable`)
+      : null,
+  };
 }
 
 function scaleTemplateToUnit(
@@ -95,6 +110,11 @@ function scaleTemplateToUnit(
   if (tpl.slimeSubspecies) unit.slimeSubspecies = tpl.slimeSubspecies;
   if (tpl.elementalSchool) unit.elementalAffinity = tpl.elementalSchool;
   if (tpl.undeadKind) unit.undeadKind = tpl.undeadKind;
+
+  const equipment = buildEnemyEquipment(tpl, id);
+  if (equipment) {
+    unit.equipment = equipment;
+  }
 
   // Amorphous Ooze initializes its own per-square HP bar
   if (tpl.footprint === 'amorphous') {

@@ -17,6 +17,7 @@ import {
   MAX_AP_PER_TURN,
   type CombatUnit,
   type GridPos,
+  type ItemInstance,
   type MagicTreeId,
   type MapState,
   type StatusEffectId,
@@ -505,4 +506,60 @@ export function resolveGreatHobCharge(
     },
     smashedTiles,
   };
+}
+
+export const NAGA_VENOM_SPIT_ABILITY_ID = 'naga_venom_spit';
+
+/** Returns true if `unit` has not yet spent the once-per-battle `abilityId` in this combat. */
+export function canUseOncePerBattleAbility(unit: CombatUnit, abilityId: string): boolean {
+  return !(unit.oncePerBattleUsed ?? []).includes(abilityId);
+}
+
+/**
+ * Naga Venom Spit (1/battle): usable by all Naga tiers (Lesser Naga, Naga, Greater Naga, Boss).
+ * Resolves a ranged venom attack that inflicts Poison on hit and marks `'naga_venom_spit'` spent
+ * for the rest of the battle.
+ */
+export function resolveNagaVenomSpit(
+  map: MapState,
+  attacker: CombatUnit,
+  defender: CombatUnit,
+  rng: SeededRng,
+  options: { apCost?: number; range?: number; baseDamage?: number } = {},
+): AttackOutcome {
+  if (!canUseOncePerBattleAbility(attacker, NAGA_VENOM_SPIT_ABILITY_ID)) {
+    throw new Error(`Unit ${attacker.id} has already used Venom Spit in this battle`);
+  }
+  const spec: SkillAttackSpec = {
+    id: NAGA_VENOM_SPIT_ABILITY_ID,
+    apCost: options.apCost ?? 24,
+    cooldown: 0,
+    range: options.range ?? 5,
+    baseDamage: options.baseDamage ?? 12,
+    baseAccuracy: 85,
+    critChance: 10,
+    appliesStatus: { id: 'poison', turns: 2, magnitude: 4 },
+  };
+  const res = resolveAttack(map, attacker, defender, spec, rng);
+  return {
+    ...res,
+    attacker: {
+      ...res.attacker,
+      oncePerBattleUsed: [...(res.attacker.oncePerBattleUsed ?? []), NAGA_VENOM_SPIT_ABILITY_ID],
+    },
+  };
+}
+
+/**
+ * Extracts all equipped items from a slain intelligent enemy so heroes can loot their exact
+ * weapon/armor/trinket/consumable directly on the map without clearing the entire floor.
+ */
+export function collectSlainEnemyLoot(unit: CombatUnit): ItemInstance[] {
+  if (!unit.equipment) return [];
+  const items: ItemInstance[] = [];
+  for (const slot of ['weapon', 'armor', 'trinket', 'consumable'] as const) {
+    const equipped = unit.equipment[slot];
+    if (equipped) items.push(equipped);
+  }
+  return items;
 }

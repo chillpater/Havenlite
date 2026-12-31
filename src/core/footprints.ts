@@ -24,6 +24,10 @@ const FOOTPRINT_OFFSETS: Readonly<
   Record<Exclude<FootprintShape, 'amorphous'>, readonly GridPos[]>
 > = {
   '1x1': [{ x: 0, y: 0 }],
+  '1x2': [
+    { x: 0, y: 0 },
+    { x: 0, y: 1 },
+  ],
   '2x2': [
     { x: 0, y: 0 },
     { x: 1, y: 0 },
