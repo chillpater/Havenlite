@@ -284,8 +284,8 @@ export const MONSTER_FAMILIES: readonly MonsterFamilyBand[] = [
         trait: 'Cold-Blooded Ambush — feral baseline of the reptile evolutionary chain',
       },
       {
-        id: 'lizardfolk_spearman',
-        name: 'Lizardfolk Spearman',
+        id: 'lizardfolk',
+        name: 'Lizardfolk',
         family: 'reptiles',
         role: 'brute',
         isIntelligent: true,
