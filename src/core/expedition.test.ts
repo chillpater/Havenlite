@@ -84,7 +84,6 @@ function makeVillage(roster: Hero[]): VillageState {
       training_yard: 0,
       apothecary: 1,
       magic_tower: 0,
-      guildhall: 0,
       workshop: 1,
       granary: 1,
     },

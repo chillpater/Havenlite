@@ -138,7 +138,6 @@ export function buildInitialVillageFromIntro(
     training_yard: 0,
     apothecary: 1,
     magic_tower: 0,
-    guildhall: 0,
     workshop: 1,
     granary: 1,
   };
@@ -156,6 +155,8 @@ export function buildInitialVillageFromIntro(
     unlockedItemTrees: [],
     unlockedMagicTrees: [],
     unlockedRaces: ['human'],
+    retirementUnlocked: false,
+    magicTowerRetirementUnlocked: false,
     miasmaPressure: 0,
     raidDebuffActive: false,
     stash: [],

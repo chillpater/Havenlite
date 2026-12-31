@@ -50,7 +50,6 @@ function makeVillage(overrides?: Partial<VillageState>): VillageState {
       training_yard: 1,
       apothecary: 1,
       magic_tower: 0,
-      guildhall: 0,
       workshop: 1,
       granary: 1,
     },

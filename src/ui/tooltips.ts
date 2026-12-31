@@ -26,7 +26,7 @@ export const ONBOARDING_TIPS: Readonly<Record<OnboardingTipId, OnboardingTip>> =
   village_retirement: {
     id: 'village_retirement',
     title: 'Village Hub & 3-Way Retirement',
-    body: 'Upgrade all 8 buildings to unlock Dwarves, Elves, Waystones, and Magic Trees. Surviving heroes can retire to ONE building: Barracks (raises recruit starting level), Training Yard (unlocks a 5+ pt item tree), or Magic Tower (unlocks a 5+ pt magic tree).',
+    body: 'Upgrade all 7 buildings in Oakhaven. Rescue Dwarf and Elf captives on Floors 6–10 to unlock them at the Barracks. Surviving heroes can retire to ONE building: Barracks (raises recruit starting level), Training Yard (unlocks a 5+ pt item tree), or Magic Tower (unlocks a 5+ pt magic tree).',
   },
   waystone_delve: {
     id: 'waystone_delve',

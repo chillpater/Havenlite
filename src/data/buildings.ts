@@ -176,32 +176,6 @@ export const BUILDING_DEFINITIONS: Readonly<Record<BuildingId, BuildingDefinitio
       },
     ],
   },
-  guildhall: {
-    id: 'guildhall',
-    name: 'Guildhall',
-    role: 'Unlocks Dwarf (Lv.1) and Elf (Lv.2) hero races and expands roster size.',
-    maxLevel: 3,
-    tiers: [
-      {
-        level: 1,
-        goldCost: 75,
-        materials: { wood: 10, iron: 6 },
-        summary: 'Unlocks Dwarf recruits (Blunderbuss)',
-      },
-      {
-        level: 2,
-        goldCost: 160,
-        materials: { wood: 14, iron: 10, herbs: 8 },
-        summary: 'Unlocks Elf recruits (Animal Summoning)',
-      },
-      {
-        level: 3,
-        goldCost: 280,
-        materials: { iron: 18, miasma_shard: 8 },
-        summary: 'Expanded Guild Roster (+4 max heroes)',
-      },
-    ],
-  },
   workshop: {
     id: 'workshop',
     name: 'Workshop',
@@ -286,7 +260,6 @@ export const BUILDING_ORDER: readonly BuildingId[] = [
   'training_yard',
   'apothecary',
   'magic_tower',
-  'guildhall',
   'workshop',
   'granary',
 ];

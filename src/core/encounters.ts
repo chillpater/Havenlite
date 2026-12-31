@@ -5,6 +5,7 @@ import {
   type MonsterTemplate,
 } from '../data/enemies';
 import { instantiateItem } from '../data/items';
+import { LAUNCH_RACES } from '../data/races';
 import { pickDepthWeightedThirdParty } from '../data/thirdPartyMonsters';
 import { DIFFICULTY_PRESETS, getStoryTargetFloor } from './difficulty';
 import { manhattanDistance } from './grid';
@@ -17,6 +18,7 @@ import {
   type GridPos,
   type HeroEquipment,
   type MonsterFamilyId,
+  type RaceId,
   type ThirdPartyMonsterKind,
 } from './types';
 
@@ -410,4 +412,61 @@ export function spawnGoblinWolfRiderPair(
   rider.mountRole = 'rider';
 
   return [wolf, rider];
+}
+
+/**
+ * Occasional Floors 6–10 Dwarf/Elf captive spawn (LORE.md & GAME_DESIGN.md):
+ * Returns a captive NPC unit waiting to be freed via Interact (or null outside Floors 6–10
+ * or when no captive rolls on this floor).
+ */
+export function spawnFloorCaptive(
+  floor: number,
+  pos: GridPos,
+  unlockedRaces: readonly RaceId[],
+  rng: SeededRng,
+): CombatUnit | null {
+  if (floor < 6 || floor > 10) return null;
+  // ~45% chance per floor in F6–10 to encounter a Dwarf or Elf captive
+  if (rng.nextFloat() > 0.45) return null;
+
+  const missingRaces: Array<Exclude<RaceId, 'human'>> = [];
+  if (!unlockedRaces.includes('dwarf')) missingRaces.push('dwarf');
+  if (!unlockedRaces.includes('elf')) missingRaces.push('elf');
+  const pool: Array<Exclude<RaceId, 'human'>> =
+    missingRaces.length > 0 ? missingRaces : ['dwarf', 'elf'];
+  const race = pool[rng.nextInt(0, pool.length - 1)] ?? 'dwarf';
+  const raceDef = LAUNCH_RACES[race];
+
+  return {
+    id: `captive-${race}-f${floor}`,
+    name: race === 'dwarf' ? 'Captive Dwarf Scout' : 'Captive Elf Ranger',
+    faction: 'npc',
+    pos: { ...pos },
+    hp: raceDef.baseMaxHp,
+    maxHp: raceDef.baseMaxHp,
+    ct: 20,
+    apRemaining: MAX_AP_PER_TURN,
+    apSpentThisTurn: 0,
+    cooldowns: {},
+    statuses: [],
+    reaction: null,
+    downed: false,
+    captiveRace: race,
+    captiveFreed: false,
+  };
+}
+
+/**
+ * Frees an adjacent Floors 6–10 captive via Interact:
+ * flips them into a controllable/escorted player ally for the rest of the floor.
+ */
+export function freeDungeonCaptive(captive: CombatUnit): CombatUnit {
+  if (!captive.captiveRace) {
+    throw new Error(`Unit ${captive.id} is not a dungeon captive`);
+  }
+  return {
+    ...captive,
+    faction: 'player',
+    captiveFreed: true,
+  };
 }

@@ -16,7 +16,6 @@ function makeVillage(miasmaPressure = 0): VillageState {
       training_yard: 1,
       apothecary: 1,
       magic_tower: 1,
-      guildhall: 1,
       workshop: 2,
       granary: 2,
     },

@@ -11,7 +11,13 @@ import { grantHeroXp, investSkillPoint, recordBattleItemUse } from './progressio
 import { retireHero } from './retirement';
 import { SeededRng } from './rng';
 import { SAVE_SCHEMA_VERSION, type ExpeditionState, type SaveFile } from './types';
-import { craftItemInVillage, recruitBaselineHero, upgradeBuilding } from './village';
+import {
+  craftItemInVillage,
+  recruitBaselineHero,
+  rescueDungeonCaptive,
+  unlockVillageRetirement,
+  upgradeBuilding,
+} from './village';
 
 describe('end-to-end full playthrough integration smoke test', () => {
   it('completes Muster -> Intro -> Village Upgrade/Craft -> Dungeon Delve -> Retirement -> Ironman Save/Resume', () => {
@@ -34,6 +40,7 @@ describe('end-to-end full playthrough integration smoke test', () => {
       [{ villagerId: 'bram', weaponId: 'pitchfork', itemId: 'poultice' }],
       { survivingHeroIds: ['bram'], rescuedNpcIds: ['hilda', 'pip'], lostVillagerIds: [] },
     );
+    expect(village.retirementUnlocked).toBe(false);
 
     // Seed village materials for upgrade + Waystone crafting smoke test
     village = {
@@ -42,9 +49,8 @@ describe('end-to-end full playthrough integration smoke test', () => {
       materials: { wood: 40, iron: 30, herbs: 20, miasma_shard: 10 },
     };
 
-    // 3. Upgrade Training Yard & Guildhall, craft Waystone, equip on Bram in village
+    // 3. Upgrade Training Yard, craft Waystone, equip on Bram in village
     village = upgradeBuilding(village, 'training_yard');
-    village = upgradeBuilding(village, 'guildhall');
     const crafted = craftItemInVillage(village, 'waystone', 'ws-01');
     village = crafted.village;
 
@@ -83,9 +89,11 @@ describe('end-to-end full playthrough integration smoke test', () => {
 
     const extracted = finalizeExpeditionToVillage(descended.expedition, descended.heroes, village);
     village = applyDelveMiasmaRelief(extracted.village, 1);
+    // First successful delve with a surviving hero unlocks Retirement via the Elder
+    village = unlockVillageRetirement(village).village;
     expect(extracted.extractedGold).toBe(65);
 
-    // 5. Level hero, invest 5 pts into Polearm, retire to Training Yard, recruit free Dwarf
+    // 5. Level hero, invest 5 pts into Polearm, retire to Training Yard, rescue & recruit Dwarf
     const survivor = village.roster[0];
     expect(survivor).toBeDefined();
     if (!survivor) return;
@@ -98,6 +106,7 @@ describe('end-to-end full playthrough integration smoke test', () => {
     village = retireHero(village, vet.id, 'training_yard', { unlockTreeId: 'polearm' }).village;
     expect(village.unlockedItemTrees).toContain('polearm');
 
+    village = rescueDungeonCaptive(village, 'dwarf', 'Thrain', 'cap-thrain').village;
     village = recruitBaselineHero(village, 'dwarf', 'Dain', 'h-dain').village;
     expect(village.roster.some((h) => h.race === 'dwarf' && h.status === 'active')).toBe(true);
 

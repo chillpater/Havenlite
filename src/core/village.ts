@@ -78,12 +78,6 @@ export function upgradeBuilding(village: VillageState, buildingId: BuildingId): 
 
   const paid = deductCost(village, effectiveGold, nextTier.materials);
   const nextLevel = currentLvl + 1;
-  const nextRaces = [...village.unlockedRaces];
-
-  if (buildingId === 'guildhall') {
-    if (nextLevel >= 1 && !nextRaces.includes('dwarf')) nextRaces.push('dwarf');
-    if (nextLevel >= 2 && !nextRaces.includes('elf')) nextRaces.push('elf');
-  }
 
   const nextVillage: VillageState = {
     ...village,
@@ -93,7 +87,6 @@ export function upgradeBuilding(village: VillageState, buildingId: BuildingId): 
       ...village.buildingLevels,
       [buildingId]: nextLevel,
     },
-    unlockedRaces: nextRaces,
   };
 
   // Refresh active heroes' personal bag capacities when Workshop upgrades
@@ -153,8 +146,8 @@ export function craftItemInVillage(
 
 /**
  * Recruits a **free baseline hero** (0 gold — prevents save softlocks after a full squad wipe).
- * Starts at `village.recruitStartingLevel` (boosted by Barracks Legacy retirements) with matching
- * unspent Skill Points and Workshop-scaled personal bag capacity.
+ * Managed in the Barracks; starts at `village.recruitStartingLevel` (boosted by Barracks Legacy
+ * retirements) with matching unspent Skill Points and Workshop-scaled personal bag capacity.
  */
 export function recruitBaselineHero(
   village: VillageState,
@@ -163,7 +156,7 @@ export function recruitBaselineHero(
   heroId: string,
 ): { village: VillageState; hero: Hero } {
   if (!village.unlockedRaces.includes(race)) {
-    throw new Error(`Race ${race} is not unlocked in the Guildhall.`);
+    throw new Error(`Race ${race} is not unlocked yet (rescue a ${race} captive on Floors 6–10).`);
   }
 
   const raceDef = LAUNCH_RACES[race];
@@ -201,5 +194,66 @@ export function recruitBaselineHero(
       ...village,
       roster: [...village.roster, hero],
     },
+  };
+}
+
+/**
+ * Completes a Floors 6–10 Dwarf/Elf captive rescue when the freed captive returns safely to
+ * Oakhaven: unlocks their race for Barracks recruitment AND adds them to the village roster.
+ */
+export function rescueDungeonCaptive(
+  village: VillageState,
+  race: Exclude<RaceId, 'human'>,
+  name: string,
+  heroId: string,
+): { village: VillageState; hero: Hero; raceNewlyUnlocked: boolean } {
+  const raceNewlyUnlocked = !village.unlockedRaces.includes(race);
+  const unlockedVillage: VillageState = raceNewlyUnlocked
+    ? { ...village, unlockedRaces: [...village.unlockedRaces, race] }
+    : village;
+  const recruited = recruitBaselineHero(unlockedVillage, race, name, heroId);
+  return {
+    ...recruited,
+    raceNewlyUnlocked,
+  };
+}
+
+/**
+ * Story unlock: triggered on the first successful delve where at least one hero returns.
+ * The Village Elder asks for someone to help organize Oakhaven's defenses, opening Retirement.
+ */
+export function unlockVillageRetirement(village: VillageState): {
+  village: VillageState;
+  triggered: boolean;
+  elderMessage: string | null;
+} {
+  if (village.retirementUnlocked) {
+    return { village, triggered: false, elderMessage: null };
+  }
+  return {
+    village: { ...village, retirementUnlocked: true },
+    triggered: true,
+    elderMessage:
+      'Elder: "You made it back! We need someone with real dungeon experience to help organize Oakhaven\'s defenses." (Hero Retirement unlocked)',
+  };
+}
+
+/**
+ * Story unlock: triggered the first time any hero invests a skill point in a Magic Skill Tree.
+ * The Village Elder asks them to stay and teach others, opening Magic Tower retirement.
+ */
+export function unlockMagicTowerRetirement(village: VillageState): {
+  village: VillageState;
+  triggered: boolean;
+  elderMessage: string | null;
+} {
+  if (village.magicTowerRetirementUnlocked) {
+    return { village, triggered: false, elderMessage: null };
+  }
+  return {
+    village: { ...village, magicTowerRetirementUnlocked: true },
+    triggered: true,
+    elderMessage:
+      'Elder: "You have touched the old arcane arts. When you are ready, stay at the Magic Tower and pass that knowledge to the next generation." (Magic Tower Retirement unlocked)',
   };
 }

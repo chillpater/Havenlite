@@ -80,30 +80,6 @@ export class BuildingPanelsUi {
             .join('')}
         </div>
       `;
-    } else if (buildingId === 'guildhall') {
-      bodyHtml = `
-        <p class="picker-desc">
-          Baseline recruits are always <strong>free (0 gold)</strong> and start at <strong>Lv.${village.recruitStartingLevel}</strong> (Barracks Legacy).
-        </p>
-        <div class="slot-grid">
-          ${RACE_LIST.map((race) => {
-            const unlocked = village.unlockedRaces.includes(race.id);
-            return `
-              <div class="slot-card">
-                <div class="slot-head">
-                  <span>${race.name}</span>
-                  <span class="lock-pill">${unlocked ? 'UNLOCKED' : `Guildhall Lv.${race.guildhallLevelRequired}`}</span>
-                </div>
-                <p class="slot-meta">${race.description}</p>
-                <div class="npc-note">${race.innateTrait}</div>
-                <button class="btn-primary" data-recruit="${race.id}" ${unlocked ? '' : 'disabled'}>
-                  Recruit Free ${race.name} (Lv.${village.recruitStartingLevel})
-                </button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
     } else if (
       buildingId === 'barracks' ||
       buildingId === 'training_yard' ||
@@ -112,7 +88,46 @@ export class BuildingPanelsUi {
       const dest: RetirementDestination = buildingId;
       const activeHeroes = village.roster.filter((h) => h.status === 'active');
 
+      const recruitHtml =
+        dest === 'barracks'
+          ? `
+            <p class="picker-desc">
+              Baseline recruits are always <strong>free (0 gold)</strong> and start at <strong>Lv.${village.recruitStartingLevel}</strong> (Barracks Legacy). Rescue Dwarf &amp; Elf captives on Floors 6–10 to unlock them here.
+            </p>
+            <div class="slot-grid">
+              ${RACE_LIST.map((race) => {
+                const unlocked = village.unlockedRaces.includes(race.id);
+                return `
+                  <div class="slot-card">
+                    <div class="slot-head">
+                      <span>${race.name}</span>
+                      <span class="lock-pill">${unlocked ? 'UNLOCKED' : race.unlockMethod}</span>
+                    </div>
+                    <p class="slot-meta">${race.description}</p>
+                    <div class="npc-note">${race.innateTrait}</div>
+                    <button class="btn-primary" data-recruit="${race.id}" ${unlocked ? '' : 'disabled'}>
+                      Recruit Free ${race.name} (Lv.${village.recruitStartingLevel})
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <hr style="border-color:rgba(255,255,255,0.1);margin:14px 0" />
+          `
+          : '';
+
+      const retirementLockedMsg =
+        village.retirementUnlocked === false
+          ? '<p class="picker-desc"><em>The Elder will open Hero Retirement once at least one hero returns safely from a dungeon delve.</em></p>'
+          : dest === 'magic_tower' && village.magicTowerRetirementUnlocked === false
+            ? '<p class="picker-desc"><em>The Elder will open Magic Tower Retirement once a hero first invests a skill point in any Magic Skill Tree.</em></p>'
+            : null;
+
       bodyHtml = `
+        ${recruitHtml}
+        ${
+          retirementLockedMsg ??
+          `
         <p class="picker-desc">
           Retire a surviving hero permanently (returns their gear to stash). Choose wisely — each hero can only retire to one building.
         </p>
@@ -154,6 +169,8 @@ export class BuildingPanelsUi {
             })
             .join('')}
         </div>
+        `
+        }
       `;
     }
 

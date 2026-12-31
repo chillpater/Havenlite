@@ -291,6 +291,10 @@ export interface CombatUnit {
   equipment?: HeroEquipment;
   /** Once-per-battle ability IDs already spent in the current battle (e.g. 'naga_venom_spit'). */
   oncePerBattleUsed?: string[];
+  /** Present on Floors 6–10 dungeon captives (Dwarf or Elf) waiting to be freed via Interact. */
+  captiveRace?: Exclude<RaceId, 'human'>;
+  /** True once a dungeon captive has been freed and joined as a controllable/escorted ally. */
+  captiveFreed?: boolean;
 }
 
 export interface TimelineEntry {
@@ -361,14 +365,7 @@ export interface MapState {
 // ---------------------------------------------------------------------------
 
 export type BuildingId =
-  | 'smithy'
-  | 'barracks'
-  | 'training_yard'
-  | 'apothecary'
-  | 'magic_tower'
-  | 'guildhall'
-  | 'workshop'
-  | 'granary';
+  'smithy' | 'barracks' | 'training_yard' | 'apothecary' | 'magic_tower' | 'workshop' | 'granary';
 
 export type RetirementDestination = 'barracks' | 'training_yard' | 'magic_tower';
 
@@ -395,8 +392,12 @@ export interface VillageState {
   unlockedItemTrees: ItemTreeId[];
   /** Permanently unlocked via Magic Tower 5+ pt retirements. */
   unlockedMagicTrees: MagicTreeId[];
-  /** Playable races unlocked via Guildhall (always includes 'human'). */
+  /** Playable races unlocked (always includes 'human'; Dwarf & Elf via F6–10 captive rescues). */
   unlockedRaces: RaceId[];
+  /** Story unlock: true once ≥1 hero returns from the first delve and the Elder opens retirement. */
+  retirementUnlocked?: boolean;
+  /** Story unlock: true once a hero first invests in a magic tree and the Elder opens Magic Tower retirement. */
+  magicTowerRetirementUnlocked?: boolean;
   /** 0..100; hitting 100 triggers a periodic Village Defense Raid. */
   miasmaPressure: number;
   /** True after losing a raid until cleared by a dungeon delve. */

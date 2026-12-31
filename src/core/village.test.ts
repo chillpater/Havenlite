@@ -5,6 +5,9 @@ import {
   getGranaryMaxRations,
   getWorkshopCapacities,
   recruitBaselineHero,
+  rescueDungeonCaptive,
+  unlockMagicTowerRetirement,
+  unlockVillageRetirement,
   upgradeBuilding,
 } from './village';
 
@@ -18,7 +21,6 @@ function makeVillage(overrides?: Partial<VillageState>): VillageState {
       training_yard: 0,
       apothecary: 1,
       magic_tower: 0,
-      guildhall: 0,
       workshop: 1,
       granary: 1,
     },
@@ -27,6 +29,8 @@ function makeVillage(overrides?: Partial<VillageState>): VillageState {
     unlockedItemTrees: [],
     unlockedMagicTrees: [],
     unlockedRaces: ['human'],
+    retirementUnlocked: false,
+    magicTowerRetirementUnlocked: false,
     miasmaPressure: 0,
     raidDebuffActive: false,
     stash: [],
@@ -37,17 +41,29 @@ function makeVillage(overrides?: Partial<VillageState>): VillageState {
 }
 
 describe('village upgrades, crafting, and free baseline recruitment', () => {
-  it('upgrades Guildhall to unlock Dwarf and Elf races and Workshop to expand carry capacities', () => {
+  it('unlocks Dwarf & Elf via F6-10 captive rescues, triggers Elder retirement unlocks, and upgrades Workshop', () => {
     let v = makeVillage();
-    v = upgradeBuilding(v, 'guildhall');
-    expect(v.buildingLevels.guildhall).toBe(1);
+    const dwarfRescue = rescueDungeonCaptive(v, 'dwarf', 'Dain', 'cap-dwarf-1');
+    v = dwarfRescue.village;
+    expect(dwarfRescue.raceNewlyUnlocked).toBe(true);
     expect(v.unlockedRaces).toContain('dwarf');
+    expect(v.roster.some((h) => h.id === 'cap-dwarf-1')).toBe(true);
 
-    v = upgradeBuilding(v, 'guildhall');
+    const elfRescue = rescueDungeonCaptive(v, 'elf', 'Lyra', 'cap-elf-1');
+    v = elfRescue.village;
+    expect(elfRescue.raceNewlyUnlocked).toBe(true);
     expect(v.unlockedRaces).toContain('elf');
 
-    const beforeCap = getWorkshopCapacities(v);
-    v = upgradeBuilding(v, 'workshop');
+    const retUnlock = unlockVillageRetirement(v);
+    expect(retUnlock.triggered).toBe(true);
+    expect(retUnlock.village.retirementUnlocked).toBe(true);
+
+    const magicUnlock = unlockMagicTowerRetirement(retUnlock.village);
+    expect(magicUnlock.triggered).toBe(true);
+    expect(magicUnlock.village.magicTowerRetirementUnlocked).toBe(true);
+
+    const beforeCap = getWorkshopCapacities(magicUnlock.village);
+    v = upgradeBuilding(magicUnlock.village, 'workshop');
     const afterCap = getWorkshopCapacities(v);
     expect(afterCap.cartCapacity).toBeGreaterThan(beforeCap.cartCapacity);
     expect(afterCap.personalBagCapacity).toBeGreaterThan(beforeCap.personalBagCapacity);

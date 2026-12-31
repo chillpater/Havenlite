@@ -4,8 +4,8 @@ export interface RaceDefinition {
   id: RaceId;
   name: string;
   description: string;
-  /** Guildhall level required to recruit this race (0 = available from start). */
-  guildhallLevelRequired: number;
+  /** How this race is unlocked for Barracks recruitment. */
+  unlockMethod: string;
   startingStats: HeroStats;
   baseMaxHp: number;
   exclusiveItemTree?: ItemTreeId;
@@ -19,7 +19,7 @@ export const LAUNCH_RACES: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'human',
     name: 'Human',
     description: 'Resilient villagers of Oakhaven; adaptable across every weapon and magic tree.',
-    guildhallLevelRequired: 0,
+    unlockMethod: 'Available from start',
     startingStats: { vitality: 5, might: 5, agility: 5, intellect: 5, resolve: 5, perception: 5 },
     baseMaxHp: 24,
     innateTrait: 'Adaptable (+10% XP gain)',
@@ -28,7 +28,7 @@ export const LAUNCH_RACES: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'dwarf',
     name: 'Dwarf',
     description: 'Stout tunnel-fighters resistant to miasma with exclusive Blunderbuss mastery.',
-    guildhallLevelRequired: 1,
+    unlockMethod: 'Rescue a Dwarf captive on Floors 6–10',
     startingStats: { vitality: 7, might: 6, agility: 3, intellect: 4, resolve: 7, perception: 4 },
     baseMaxHp: 30,
     exclusiveItemTree: 'blunderbuss',
@@ -38,7 +38,7 @@ export const LAUNCH_RACES: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'elf',
     name: 'Elf',
     description: 'Keen-eyed rangers and mystics with exclusive Animal Summoning magic.',
-    guildhallLevelRequired: 2,
+    unlockMethod: 'Rescue an Elf captive on Floors 6–10',
     startingStats: { vitality: 4, might: 4, agility: 7, intellect: 6, resolve: 4, perception: 7 },
     baseMaxHp: 21,
     exclusiveMagicTree: 'animal_summoning',

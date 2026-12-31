@@ -67,6 +67,9 @@
   - **No Softlocks:** The village always provides **free baseline recruits** (at the current Barracks starting level) so a full squad wipe hurts (lost veterans, gear, loot, Waystones) without bricking the save.
 - **Persistent Town & 3-Way Hero Retirement:**
   - **Town upgrades persist** across expeditions.
+  - **Story-Driven Unlocks:**
+    - After the **first successful delve** (≥1 hero returns), the **Village Elder** asks for someone to help organize Oakhaven's defenses, opening **Hero Retirement** (Barracks & Training Yard).
+    - The **first time a hero spends a point in any Magic Skill Tree**, the Elder asks them to stay and teach others, opening **Magic Tower Retirement**.
   - Surviving heroes can either **delve again** or **retire** to **one of three buildings** (player chooses 1 per retiring hero):
     1. **Barracks** — Adds Legacy XP (scaled by hero level) to permanently raise new-recruit starting level (+1 per threshold, capped by Barracks tier).
     2. **Training Yard** — Permanently unlocks an **item skill tree** (if the hero has 5+ points invested in it) for all future heroes.
@@ -76,15 +79,14 @@
 
 ## 6. Town, Waystones & Miasma Pressure (Locked)
 
-- **Village Buildings & Upgrades (8 Buildings):**
+- **Village Buildings & Upgrades (7 Buildings — Guildhall Removed):**
   1. **Smithy** — Craft and unlock weapons, armor, and gear (including Waystones). Crafted gear scales with rare materials, but never surpasses top dungeon-found gear.
-  2. **Barracks** — Houses the Legacy XP pool from retiring heroes to permanently raise new-recruit starting level (cap raised by Barracks upgrades).
+  2. **Barracks** — Manages free baseline recruits across unlocked races (**Human** from start; **Dwarf** & **Elf** unlocked by rescuing captives on **Floors 6–10**) and houses the Legacy XP pool from retiring heroes to permanently raise new-recruit starting level.
   3. **Training Yard** — Retiring a hero with **5+ points** in an item skill tree permanently unlocks that item tree for future heroes without needing battle-use first.
   4. **Apothecary** — Craft consumables (healing poultices, bandages, smoke herbs, potions).
-  5. **Magic Tower** — Enables magic skill trees (opened via magic scrolls); retiring a hero with **5+ points** in a magic skill tree permanently unlocks that magic tree for future heroes.
-  6. **Guildhall** — Unlocking and upgrading opens playable hero races (Dwarf, Elf).
-  7. **Workshop** — Unlocks backpacks (per-hero carry slots) and the shared squad Cart for bulk loot.
-  8. **Granary** — Expands food ration supplies so squads can descend more floors per expedition.
+  5. **Magic Tower** — Enables magic skill trees (opened via magic scrolls); retiring a hero with **5+ points** in a magic skill tree permanently unlocks that magic tree for future heroes (unlocked after a hero first invests a point in magic).
+  6. **Workshop** — Unlocks backpacks (per-hero carry slots) and the shared squad Cart for bulk loot.
+  7. **Granary** — Expands food ration supplies so squads can descend more floors per expedition.
 - **Economy & Currencies (Hybrid):**
   - **Muster Points** are used exclusively for the opening village defense fight (activating starting villagers and equipping their initial gear).
   - After the intro fight, expeditions yield **gold & crafting materials** spent on gear crafting and building upgrades.
@@ -137,7 +139,7 @@
 - **6 Core Stats (Always-Open Stat Tree):**
   - **Vitality** (HP), **Might** (melee damage & carry), **Agility** (accuracy, evade & crit), **Intellect** (magic & summon potency), **Resolve** (miasma & status resistance), **Perception** (ranged accuracy & Fog of War sight).
 - **3 Launch Races (v1.0):**
-  - **Human** (starter), **Dwarf** (Guildhall unlock), **Elf** (Guildhall unlock).
+  - **Human** (starter), **Dwarf** (unlocked by rescuing a Dwarf captive on **Floors 6–10**), **Elf** (unlocked by rescuing an Elf captive on **Floors 6–10**).
   - Racial identity is driven by innate racial traits and **6-spoke hub swaps** (no extra racial side-nodes inside shared trees):
     - **Dwarf:** `Blunderbuss` replaces `Bow` on the Martial Hub (Dwarves cannot use `Bow`).
     - **Elf:** `Animal Summoning` replaces `Dark` on the Magic Hub (Elves cannot use `Dark`).

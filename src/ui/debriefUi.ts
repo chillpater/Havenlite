@@ -38,7 +38,7 @@ export class DebriefUi {
         </div>
         ${
           summary.fullWipe
-            ? '<div class="muster-error">All heroes fell — personal bags, unrecovered Waystones, and the Workshop Cart were lost. Free baseline recruits await at the Guildhall.</div>'
+            ? '<div class="muster-error">All heroes fell — personal bags, unrecovered Waystones, and the Workshop Cart were lost. Free baseline recruits await at the Barracks.</div>'
             : ''
         }
         <div class="muster-footer">

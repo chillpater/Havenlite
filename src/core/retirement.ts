@@ -38,6 +38,17 @@ export function retireHero(
   destination: RetirementDestination,
   options?: RetireHeroOptions,
 ): RetireHeroResult {
+  if (village.retirementUnlocked === false) {
+    throw new Error(
+      'Retirement unlocks after your first successful delve when the Elder asks for help organizing Oakhaven.',
+    );
+  }
+  if (destination === 'magic_tower' && village.magicTowerRetirementUnlocked === false) {
+    throw new Error(
+      'Magic Tower retirement unlocks once a hero first invests a point in a Magic Skill Tree.',
+    );
+  }
+
   const hero = village.roster.find((h) => h.id === heroId && h.status === 'active');
   if (!hero) {
     throw new Error(`Active hero ${heroId} not found.`);
