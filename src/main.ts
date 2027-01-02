@@ -1358,6 +1358,14 @@ function bootstrap(): void {
       canvas.width = Math.round(viewport.width * dpr);
       canvas.height = Math.round(viewport.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (expedition) {
+        camera = fitCameraToMap(
+          expedition.map.width,
+          expedition.map.height,
+          viewport.width,
+          viewport.height,
+        );
+      }
     };
 
     window.addEventListener('resize', resize);
@@ -2181,6 +2189,7 @@ function bootstrap(): void {
       canvas.width = Math.round(viewport.width * dpr);
       canvas.height = Math.round(viewport.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
     };
 
     window.addEventListener('resize', resize);
