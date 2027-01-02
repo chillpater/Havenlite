@@ -1354,7 +1354,9 @@ function bootstrap(): void {
 
     const resize = (): void => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewport = { width: window.innerWidth, height: window.innerHeight };
+      const w = Math.max(window.innerWidth, appRoot.clientWidth, 320);
+      const h = Math.max(window.innerHeight, appRoot.clientHeight, 320);
+      viewport = { width: w, height: h };
       canvas.width = Math.round(viewport.width * dpr);
       canvas.height = Math.round(viewport.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1368,6 +1370,9 @@ function bootstrap(): void {
       }
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
+    resizeObserver?.observe(appRoot);
     window.addEventListener('resize', resize);
     resize();
     loadFloor(startFloor);
@@ -1394,6 +1399,7 @@ function bootstrap(): void {
 
     activeScreenCleanup = () => {
       window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', resize);
       input.destroy();
       hud.destroy();
@@ -2185,13 +2191,18 @@ function bootstrap(): void {
 
     const resize = (): void => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewport = { width: window.innerWidth, height: window.innerHeight };
+      const w = Math.max(window.innerWidth, appRoot.clientWidth, 320);
+      const h = Math.max(window.innerHeight, appRoot.clientHeight, 320);
+      viewport = { width: w, height: h };
       canvas.width = Math.round(viewport.width * dpr);
       canvas.height = Math.round(viewport.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       camera = fitCameraToMap(map.width, map.height, viewport.width, viewport.height);
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
+    resizeObserver?.observe(appRoot);
     window.addEventListener('resize', resize);
     resize();
     refreshUi();
@@ -2217,6 +2228,7 @@ function bootstrap(): void {
 
     activeScreenCleanup = () => {
       window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', resize);
       input.destroy();
       hud.destroy();
